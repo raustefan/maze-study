@@ -7,6 +7,7 @@ import * as THREE from 'three';
 
 import {
   AMBIENT, BORDER_COLORS, HAZE, HEAD_LIGHT, LIGHT_COLOR, PRACTICE_ROUTE, SKY_HORIZON, SKY_ZENITH, TOP_LIGHT, VIEW_DISTANCE, WALL_HEIGHT,
+  WALL_THICKNESS,
 } from './config.js';
 
 // Colours (sRGB). They tint the textures: muted, close to real materials.
@@ -79,8 +80,10 @@ export async function loadTextures(renderer, base = 'textures/') {
 
 // ---------- Geometry (maze coordinates, z up) ----------
 
-/** Box with half axes (sx, sy, sz) around (0, 0, 0); UVs in metres like graphics.box_uvs. */
-function boxGeometry(sx, sy, sz, meters) {
+/** Box with half axes (sx, sy, sz) around (0, 0, 0); UVs in metres like graphics.box_uvs, measured from
+ * `offset` (the box's position): boxes that overlap with the same material then show the same texture where
+ * their faces lie in one plane, so no flicker there. */
+function boxGeometry(sx, sy, sz, meters, offset = [0, 0, 0]) {
   const s = [sx, sy, sz];
   const pos = [];
   const nor = [];
@@ -101,7 +104,7 @@ function boxGeometry(sx, sy, sz, meters) {
       nor.push(...normal);
       // as box_uvs: top/bottom (x, y), east/west sides (y, z), north/south sides (x, z)
       const [u, v] = n === 2 ? [0, 1] : n === 0 ? [1, 2] : [0, 2];
-      uv.push((p[u] + s[u]) / meters, (p[v] + s[v]) / meters);
+      uv.push((p[u] + offset[u]) / meters, (p[v] + offset[v]) / meters);
     }
     idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }
@@ -113,36 +116,57 @@ function boxGeometry(sx, sy, sz, meters) {
   return g;
 }
 
-/** Port of graphics.cylinder: lid on top, bottom at z = 0, UVs in metres. */
-export function cylinderGeometry(radius, height, meters, { segments = 32, startAngle = 0, topRadius = null } = {}) {
+/** Port of graphics.cylinder: lid on top, bottom at z = 0, UVs in metres. Few segments (an octagon, a pyramid):
+ * flat faces with their own normals, so they don't look rounded. A bottom lid too, so overhangs seen from below
+ * (lamp roof, well roof) are closed. */
+export function cylinderGeometry(radius, height, meters,
+  { segments = 32, startAngle = 0, topRadius = null, flat = segments <= 8, bottom = true } = {}) {
   const top = topRadius ?? radius;
   const slope = (radius - top) / height;
   const pos = [];
   const nor = [];
   const uv = [];
   const idx = [];
-  const angles = Array.from({ length: segments + 1 }, (_, i) => (startAngle * Math.PI) / 180 + (2 * Math.PI * i) / segments);
-  for (const a of angles) {
-    const c = Math.cos(a);
-    const s = Math.sin(a);
-    const n = new THREE.Vector3(c, s, slope).normalize();
+  const a0 = (startAngle * Math.PI) / 180;
+  const angles = Array.from({ length: segments + 1 }, (_, i) => a0 + (2 * Math.PI * i) / segments);
+  const edge = (a, n) => {
     for (const [z, r] of [[0, radius], [height, top]]) {
-      pos.push(r * c, r * s, z);
+      pos.push(r * Math.cos(a), r * Math.sin(a), z);
       nor.push(n.x, n.y, n.z);
-      uv.push(((a - angles[0]) * radius) / meters, z / meters);
+      uv.push(((a - a0) * radius) / meters, z / meters);
+    }
+  };
+  if (flat) {
+    for (let i = 0; i < segments; i++) {
+      const mid = (angles[i] + angles[i + 1]) / 2;
+      const n = new THREE.Vector3(Math.cos(mid), Math.sin(mid), slope * Math.cos(Math.PI / segments)).normalize();
+      const b = pos.length / 3;
+      edge(angles[i], n);
+      edge(angles[i + 1], n);
+      idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
+    }
+  } else {
+    for (const a of angles) edge(a, new THREE.Vector3(Math.cos(a), Math.sin(a), slope).normalize());
+    for (let i = 0; i < segments; i++) {
+      const b = 2 * i;
+      idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
     }
   }
-  for (let i = 0; i < segments; i++) {
-    const b = 2 * i;
-    idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
-  }
-  const center = pos.length / 3;
-  for (const [x, y] of [[0, 0], ...angles.map((a) => [top * Math.cos(a), top * Math.sin(a)])]) {
-    pos.push(x, y, height);
-    nor.push(0, 0, 1);
-    uv.push(x / meters, y / meters);
-  }
-  for (let i = 0; i < segments; i++) idx.push(center, center + 1 + i, center + 2 + i);
+  const lid = (z, r, up) => {
+    if (r <= 0) return;
+    const center = pos.length / 3;
+    for (const [x, y] of [[0, 0], ...angles.map((a) => [r * Math.cos(a), r * Math.sin(a)])]) {
+      pos.push(x, y, z);
+      nor.push(0, 0, up ? 1 : -1);
+      uv.push(x / meters, y / meters);
+    }
+    for (let i = 0; i < segments; i++) {
+      if (up) idx.push(center, center + 1 + i, center + 2 + i);
+      else idx.push(center, center + 2 + i, center + 1 + i);
+    }
+  };
+  lid(height, top, true);
+  if (bottom) lid(0, radius, false);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
@@ -293,19 +317,31 @@ export class World {
     this.wallsNode = new THREE.Group();
     this.root.add(this.wallsNode);
     this.colliders.splice(0, this.colliders.length, ...set.colliders); // in place: the player keeps it
-    const parent = this.wallsNode;
-    for (const [x0, y0, x1, y1] of maze.walls()) {
+    // No two faces with different materials in one plane: they would flicker (z-fighting). Faces of the same
+    // material in one plane are fine: boxes take their texture coordinates from world positions.
+    // Inner walls: cut off where they run into the border, which is built on its own below.
+    const inner = [-maze.width / 2 + WALL_THICKNESS, -maze.depth / 2 + WALL_THICKNESS,
+      maze.width / 2 - WALL_THICKNESS, maze.depth / 2 - WALL_THICKNESS];
+    for (const wall of maze.walls()) {
+      const [x0, y0, x1, y1] = [Math.max(wall[0], inner[0]), Math.max(wall[1], inner[1]),
+        Math.min(wall[2], inner[2]), Math.min(wall[3], inner[3])];
+      if (x1 - x0 < 1e-6 || y1 - y0 < 1e-6) continue; // part of the border
       this.make(BOX, [(x0 + x1) / 2, (y0 + y1) / 2, WALL_HEIGHT / 2], [(x1 - x0) / 2, (y1 - y0) / 2, WALL_HEIGHT / 2],
-        WALL, 'bricks', { parent });
-      const lift = y1 - y0 > x1 - x0 ? 0.004 : 0.0;
-      this.slab([x0, y0, x1, y1], 0.03, 0.0, 0.3 + lift, PLINTH, 'stone');
-      this.slab([x0, y0, x1, y1], 0.06, WALL_HEIGHT, WALL_HEIGHT + 0.1 + lift, CAP, 'smooth');
+        WALL, 'bricks', { parent: this.wallsNode });
+      // Plinth and cap stick out on every side, also around free wall ends (so they don't share the end face).
+      this.slab([x0, y0, x1, y1], 0.03, 0.0, 0.3, PLINTH, 'stone', 0.03);
+      this.slab([x0, y0, x1, y1], 0.06, WALL_HEIGHT, WALL_HEIGHT + 0.1, CAP, 'smooth', 0.06);
     }
+    // Border: painted walls, one colour per side. The east and west caps end where the north and south caps
+    // begin, so the colours don't overlap in the corners.
     for (const [side, rect] of Object.entries(maze.border())) {
+      const [x0, y0, x1, y1] = rect;
       const color = BORDER_COLORS[side];
       const ns = side === 'north' || side === 'south';
-      this.slab(rect, 0.005, 0.0, WALL_HEIGHT, color, 'smooth', ns ? 0.005 : 0);
-      this.slab(rect, 0.065, WALL_HEIGHT, WALL_HEIGHT + 0.11, color, 'smooth', ns ? 0.065 : 0);
+      this.make(BOX, [(x0 + x1) / 2, (y0 + y1) / 2, WALL_HEIGHT / 2], [(x1 - x0) / 2, (y1 - y0) / 2, WALL_HEIGHT / 2],
+        color, 'smooth', { parent: this.wallsNode });
+      this.slab(rect, 0.03, 0.0, 0.3, PLINTH, 'stone', 0.03);
+      this.slab(rect, 0.065, WALL_HEIGHT, WALL_HEIGHT + 0.11, color, 'smooth', ns ? 0.065 : -0.065);
     }
   }
 
@@ -356,8 +392,9 @@ export class World {
 
   bench(node) {
     for (const dx of [-0.75, 0.75]) {
-      for (const dy of [-0.17, 0.17]) this.part(node, BOX, [dx, dy, 0.21], [0.04, 0.04, 0.21], METAL);
-      this.part(node, BOX, [dx, -0.26, 0.65], [0.04, 0.03, 0.25], METAL);
+      this.part(node, BOX, [dx, -0.17, 0.21], [0.04, 0.04, 0.21], METAL);
+      this.part(node, BOX, [dx, 0.16, 0.3], [0.04, 0.04, 0.3], METAL); // front leg, up to the armrest
+      this.part(node, BOX, [dx, -0.26, 0.66], [0.04, 0.03, 0.26], METAL); // back post, a little above the backrest
       this.part(node, BOX, [dx, 0.0, 0.6], [0.035, 0.24, 0.03], METAL);
     }
     for (const dy of [-0.18, -0.06, 0.06, 0.18]) this.part(node, BOX, [0, dy, 0.45], [0.85, 0.05, 0.03], WOOD, 'wood');
@@ -422,7 +459,7 @@ export class World {
     this.part(node, BOX, [0, 0, 0.12], [0.35, 0.35, 0.12], STONE, 'stone');
     this.part(node, CYLINDER, [0, 0, 1.4], [0.05, 0.05, 1.3], POLE, null, { topRadius: 0.035 });
     this.part(node, SPHERE, [0, 0, 2.75], [0.07, 0.07, 0.07], GOLD, 'plaster');
-    this.part(node, BOX, [0.55, 0, 2.35], [0.5, 0.015, 0.3], CLOTH, 'plaster');
+    this.part(node, BOX, [0.53, 0, 2.35], [0.5, 0.015, 0.3], CLOTH, 'plaster');
     return [0.35, 0.35, 2.8];
   }
 
@@ -430,16 +467,21 @@ export class World {
   makeMarker() {
     const node = new THREE.Group();
     this.root.add(node);
-    this.make(CYLINDER, [0, 0, 1.85], [0.4, 0.4, 0.05], [0.9, 0.15, 0.1], null, { parent: node, collide: false });
+    // Drawn over everything (close to a wall the dot would otherwise vanish under the wall caps):
+    // dot, then the pointer line, then the arrow.
+    const onTop = (mesh, order) => {
+      mesh.material = mesh.material.clone();
+      mesh.material.depthTest = false;
+      mesh.renderOrder = order;
+      return mesh;
+    };
+    onTop(this.make(CYLINDER, [0, 0, 1.85], [0.4, 0.4, 0.05], [0.9, 0.15, 0.1], null, { parent: node, collide: false }), 10);
     const arrow = new THREE.Mesh(cylinderGeometry(0.3, 0.05, 1.0, { segments: 3, startAngle: 90 }),
       this.material([1, 1, 1], null));
     arrow.position.z = 1.9;
     arrow.scale.set(0.75, 1.1, 1);
-    node.add(arrow);
-    const pointer = this.make(BOX, [0, 2.2, 1.88], [0.06, 1.8, 0.02], [1, 1, 1], null, { parent: node, collide: false });
-    pointer.material = pointer.material.clone();
-    pointer.material.depthTest = false; // above the wall tops
-    pointer.renderOrder = 10;
+    node.add(onTop(arrow, 12));
+    const pointer = onTop(this.make(BOX, [0, 2.2, 1.88], [0.06, 1.8, 0.02], [1, 1, 1], null, { parent: node, collide: false }), 11);
     pointer.visible = false;
     this.pointer = pointer;
     node.visible = false;
@@ -464,7 +506,7 @@ export class World {
     let geometry;
     const mesh = new THREE.Mesh();
     if (shape === BOX) {
-      geometry = boxGeometry(size[0], size[1], size[2], meters);
+      geometry = boxGeometry(size[0], size[1], size[2], meters, position);
       mesh.position.set(...position);
     } else if (shape === SPHERE) {
       geometry = sphereGeometry(size, meters);

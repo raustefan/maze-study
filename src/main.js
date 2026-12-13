@@ -93,7 +93,7 @@ async function start({ participant, studyCode, test = false }) {
   }
   const world = new World(scene, textures, routes, practice);
 
-  const perspective = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.05, VIEW_DISTANCE);
+  const perspective = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, VIEW_DISTANCE); // near: depth precision
   perspective.rotation.order = 'YXZ';
   const bird = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, BIRD_CAMERA_HEIGHT + 5); // top-down, like a map
   bird.rotation.order = 'YXZ';

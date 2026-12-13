@@ -26,7 +26,7 @@ export function captureLandmarks(renderer, scene, world, topDown, set = world.ma
 
   const camera = topDown
     ? new THREE.OrthographicCamera(-1.8, 1.8, 1.8, -1.8, 1, 50) // the paved square (2.8 m) with a little lawn
-    : new THREE.PerspectiveCamera(FOV, 1, 0.05, 200);
+    : new THREE.PerspectiveCamera(FOV, 1, 0.5, 200);
   addHeadLight(camera);
   scene.add(camera);
   const target = new THREE.WebGLRenderTarget(RENDER_SIZE, RENDER_SIZE, { samples: 4 });
