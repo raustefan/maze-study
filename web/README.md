@@ -64,6 +64,16 @@ web/
 
 There is no build step: Vercel serves the folder as it is and runs `api/upload.js` as a function.
 
+## Current deployment
+
+| | |
+|---|---|
+| Site | https://maze-study-rho.vercel.app (Vercel project `maze-study`) |
+| Data repo | https://github.com/sofiyapamaranova/navigation-data (private) |
+| Participant link | `https://maze-study-rho.vercel.app/?code=<STUDY_CODE>&participant=P07` |
+
+Redeploy after a change: `npx vercel@latest deploy --prod` inside `web/` (after `vercel login`).
+
 ## Setup (once)
 
 1. **Data repo.** Create a private repo, e.g. `<you>/navigation-data`, containing a `README.md` (and later the
