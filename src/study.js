@@ -22,8 +22,8 @@ const VIEW_NAMES = { [BIRD]: "Bird's-eye view" };
 export class Study {
   /** app: {player, world, routes, ui, pictures, practice, practicePictures, setTrial(mode, route), mode, paused,
    * onDone()} */
-  constructor(app, { participant, session, studyCode, rng, debug }) {
-    Object.assign(this, { app, participant, session, debug, rng });
+  constructor(app, { participant, session, studyCode, rng, debug, test = false }) {
+    Object.assign(this, { app, participant, session, debug, rng, test }); // test: nothing is uploaded
     this.player = app.player;
     this.ui = app.ui;
     this.pictures = app.pictures; // mode -> {kind: url}
@@ -333,7 +333,7 @@ export class Study {
     this.meta.write(this.participant, this.session, int(this.trialIndex + 1), mode, int(route), mean, low, int(frames),
       int(innerWidth), int(innerHeight), int(screen.width), int(screen.height), devicePixelRatio, env.pointer,
       env.browser, env.os);
-    this.uploader.uploadAll();
+    if (!this.test) this.uploader.uploadAll();
   }
 
   finish(quit = false) {
@@ -346,12 +346,12 @@ export class Study {
     this.ui.show(this.ui.progressBox, false);
     this.ui.show(this.ui.status, false);
     const state = document.createElement('p');
-    state.textContent = 'Saving your data…';
+    state.textContent = this.test ? 'Test mode – nothing was saved.' : 'Saving your data…';
     this.showScreen(quit ? 'You ended the study early – thank you!' : 'Done – thank you very much!', () => {},
       { extra: [state] });
     this.screenAction = null; // the screen stays
     this.app.onDone();
-    this.saveFinal(state);
+    if (!this.test) this.saveFinal(state);
   }
 
   async saveFinal(state) {

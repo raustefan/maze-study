@@ -23,6 +23,23 @@ document.getElementById('code').value = params.get('code') ?? '';
 document.getElementById('participant').value = params.get('participant') ?? '';
 if (debug && location.hash.includes('autostart')) queueMicrotask(() => form.requestSubmit()); // local smoke test
 
+// Test mode: no participant ID or study code, nothing is uploaded.
+const testButton = document.getElementById('test-mode');
+testButton.addEventListener('click', async () => {
+  if (form.querySelector('button').disabled) return; // a normal start is already loading
+  testButton.disabled = true;
+  form.querySelector('button').disabled = true;
+  errorText.textContent = 'Loading the maze (test mode)…';
+  try {
+    await start({ participant: 'test', studyCode: '', test: true });
+  } catch (error) {
+    console.error(error);
+    errorText.textContent = `This browser could not start the study (${error.message}). Please try a recent Chrome or Firefox.`;
+    testButton.disabled = false;
+    form.querySelector('button').disabled = false;
+  }
+});
+
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
   const participant = document.getElementById('participant').value.trim();
@@ -32,13 +49,16 @@ form.addEventListener('submit', async (e) => {
     errorText.textContent = 'The participant ID looks like P07 (a P and 2–3 digits).';
     return;
   }
+  if (testButton.disabled) return; // a test run is already loading
   button.disabled = true;
+  testButton.disabled = true;
   errorText.textContent = 'Checking…';
   const check = await checkStudyCode(studyCode);
   if (check === 'wrong' || (check === 'offline' && !debug)) {
     errorText.textContent = check === 'wrong' ? 'The study code is not right.'
       : 'The server can not be reached. Please check your internet connection and try again.';
     button.disabled = false;
+    testButton.disabled = false;
     return;
   }
   errorText.textContent = 'Loading the maze…';
@@ -48,12 +68,14 @@ form.addEventListener('submit', async (e) => {
     console.error(error);
     errorText.textContent = `This browser could not start the study (${error.message}). Please try a recent Chrome or Firefox.`;
     button.disabled = false;
+    testButton.disabled = false;
   }
 });
 
-async function start({ participant, studyCode }) {
+async function start({ participant, studyCode, test = false }) {
   const session = sessionStamp();
-  const rng = await PyRandom.fromString(participant); // same ID -> same order
+  // same ID -> same order; a test run gets a fresh order each time
+  const rng = await PyRandom.fromString(test ? `test-${session}-${Math.random()}` : participant);
   const routes = loadRoutes(await (await fetch('data/routes.json')).json());
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -180,7 +202,7 @@ async function start({ participant, studyCode }) {
     if (locked()) setPaused(false);
   });
   document.getElementById('quit').addEventListener('click', () => {
-    if (!confirm('Really end the study now? What you have done so far is saved.')) return;
+    if (!confirm(test ? 'Really end the test run now?' : 'Really end the study now? What you have done so far is saved.')) return;
     setPaused(false);
     study.finish(true);
   });
@@ -226,13 +248,15 @@ async function start({ participant, studyCode }) {
     player.placeCamera();
   });
   window.addEventListener('beforeunload', (e) => {
-    if (!app.done) e.preventDefault(); // "Leave site?" – the last trial may not be saved yet
+    if (!app.done && !test) e.preventDefault(); // "Leave site?" – the last trial may not be saved yet
   });
 
   // ---------- Go ----------
   form.hidden = true;
+  testButton.hidden = true;
+  ui.show(document.getElementById('test-badge'), test);
   app.setTrial(FIRST_PERSON, routes.keys().next().value);
-  study = new Study(app, { participant, session, studyCode, rng, debug });
+  study = new Study(app, { participant, session, studyCode, rng, debug, test });
   ui.show(ui.hud);
   if (debug) window.study = study; // for checks in the browser console
   await lock(); // still inside the click on Start
