@@ -1,11 +1,12 @@
-// Start screen, loading, renderer, input (pointer lock + keys), pause, game loop.
+// Start screen, loading, renderer, input (pointer lock + keys), pause (only between trials), game loop.
 import * as THREE from 'three';
 
 import {
-  BIRD, BIRD_CAMERA_HEIGHT, BIRD_VIEW_RADIUS, FIRST_PERSON, MODES, PARTICIPANT_PATTERN, SKIP_KEY, START_HEADING,
-  VIEW_DISTANCE,
+  BIRD, BIRD_CAMERA_HEIGHT, BIRD_VIEW_RADIUS, FIRST_PERSON, MODES, PARTICIPANT_PATTERN, PRACTICE, PRACTICE_LAYOUT,
+  SKIP_KEY, START_HEADING, VIEW_DISTANCE,
 } from './config.js';
 import { checkStudyCode, sessionStamp } from './log.js';
+import { checkLayout, Maze } from './maze.js';
 import { captureLandmarks } from './pictures.js';
 import { loadRoutes } from './plan.js';
 import { Player } from './player.js';
@@ -63,7 +64,12 @@ async function start({ participant, studyCode }) {
   container.append(renderer.domElement);
   const scene = new THREE.Scene();
   const textures = await loadTextures(renderer);
-  const world = new World(scene, textures, routes);
+  let practice = null;
+  if (PRACTICE) {
+    checkLayout(PRACTICE_LAYOUT);
+    practice = new Maze(PRACTICE_LAYOUT);
+  }
+  const world = new World(scene, textures, routes, practice);
 
   const perspective = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.05, VIEW_DISTANCE);
   perspective.rotation.order = 'YXZ';
@@ -74,8 +80,14 @@ async function start({ participant, studyCode }) {
 
   // Pictures first: the cameras (with their head lights) join the scene afterwards.
   const pictures = {};
-  for (const mode of MODES) pictures[mode] = captureLandmarks(renderer, scene, world, mode === BIRD);
+  const practicePictures = {};
+  for (const mode of MODES) {
+    pictures[mode] = captureLandmarks(renderer, scene, world, mode === BIRD);
+    if (practice) practicePictures[mode] = captureLandmarks(renderer, scene, world, mode === BIRD, world.practiceSet);
+  }
   scene.add(perspective, bird);
+
+  let study = null; // set below; the handlers check it
 
   // ---------- Input ----------
   const keys = new Set();
@@ -94,7 +106,7 @@ async function start({ participant, studyCode }) {
   const player = new Player(view, world.colliders, input, world.maze.start(), START_HEADING);
 
   const app = {
-    world, routes, ui, player, pictures, mode: FIRST_PERSON, paused: false, done: false,
+    world, routes, ui, player, pictures, practice, practicePictures, mode: FIRST_PERSON, paused: false, done: false,
     setTrial(mode, route) {
       world.setRoute(route);
       player.start = world.maze.start();
@@ -124,6 +136,7 @@ async function start({ participant, studyCode }) {
   }
 
   const pauseMenu = document.getElementById('pause');
+  const relock = document.getElementById('relock');
   const locked = () => document.pointerLockElement === canvas;
   async function lock() {
     try {
@@ -143,11 +156,23 @@ async function start({ participant, studyCode }) {
     keys.clear();
     input.takeMouse();
   }
+  // Pausing only between trials. Inside a trial (Esc, another window) the trial goes on: the mouse is
+  // captured again with the next click, and the event is logged.
+  const inTrial = () => study?.inTrial;
   document.addEventListener('pointerlockchange', () => {
-    if (!locked() && !app.done) setPaused(true);
+    ui.show(relock, !locked() && !app.done && inTrial());
+    if (locked() || app.done) return;
+    if (inTrial()) {
+      keys.clear();
+      study.event('mouse_released');
+    } else setPaused(true);
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && !app.done) setPaused(true);
+    if (!document.hidden || app.done) return;
+    if (inTrial()) {
+      keys.clear();
+      study.event('tab_hidden');
+    } else setPaused(true);
   });
   window.addEventListener('blur', () => keys.clear());
   document.getElementById('continue').addEventListener('click', async () => {
@@ -207,7 +232,6 @@ async function start({ participant, studyCode }) {
   // ---------- Go ----------
   form.hidden = true;
   app.setTrial(FIRST_PERSON, routes.keys().next().value);
-  let study = null;
   study = new Study(app, { participant, session, studyCode, rng, debug });
   ui.show(ui.hud);
   if (debug) window.study = study; // for checks in the browser console

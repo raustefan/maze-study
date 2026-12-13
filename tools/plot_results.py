@@ -1,10 +1,10 @@
 """Plots one session of the maze study: top: the route walked while learning, per trial in the order played
 (with the pointing error of that trial); bottom: pointing error per trial in order and per view and route.
 
-    python web/tools/plot_results.py <folder or pointing csv> [--show]
+    python tools/plot_results.py <folder or pointing csv> [--show]
 
 A folder (e.g. your clone of navigation-data/results) -> its newest complete session. Needs matplotlib
-(pip install matplotlib). Saves <session>_summary.png next to the csv. The maze comes from web/data/routes.json."""
+(pip install matplotlib). Saves <session>_summary.png next to the csv. The maze comes from data/routes.json."""
 import csv
 import json
 import sys

@@ -1,8 +1,10 @@
-// Study flow (within-subject): 6 trials = 3 routes x 2 views in random order.
-// Every trial: free exploration (learning), then the pointing test. Data: path, pointing and meta CSVs,
-// uploaded after every trial.
+// Study flow (within-subject): first a practice in a small maze (not saved), then
+// 6 trials = 3 routes x 2 views in random order.
+// Every trial: free exploration (learning), then the pointing test (turning only, no walking).
+// Data: path, pointing and meta CSVs, uploaded after every trial.
 import {
-  BIRD, CONTACT, EXTRA_LEARNING_TIME, LEARNING_REQUIRED, LOG_INTERVAL, TEST_MOVE_RADIUS,
+  BIRD, CONTACT, EXTRA_LEARNING_TIME, LEARNING_REQUIRED, LOG_INTERVAL, PRACTICE, PRACTICE_EXTRA_TIME, PRACTICE_HEADING,
+  PRACTICE_MODES, PRACTICE_ROUTE,
 } from './config.js';
 import { CsvLog, download, environment, FrameStats, int, META_COLUMNS, PATH_COLUMNS, POINTING_COLUMNS, Uploader } from './log.js';
 import { bearing, compass, NAMES } from './maze.js';
@@ -11,12 +13,15 @@ import { pmod } from './rng.js';
 
 const SCREEN_DELAY = 0.8; // s, clicks on a new screen are ignored this long
 const SAVED_PAUSE = 0.6;  // s after an answer before the next question
+const FEEDBACK_PAUSE = 2.5; // s, practice: how long the feedback on an answer is shown
+const WELL_DONE = 20;      // degrees, practice: an answer this close counts as good
 const GREEN = '#59d98e';
 const GOLD = '#ffcc33';
 const VIEW_NAMES = { [BIRD]: "Bird's-eye view" };
 
 export class Study {
-  /** app: {player, world, routes, ui, pictures, setTrial(mode, route), mode, paused, onDone()} */
+  /** app: {player, world, routes, ui, pictures, practice, practicePictures, setTrial(mode, route), mode, paused,
+   * onDone()} */
   constructor(app, { participant, session, studyCode, rng, debug }) {
     Object.assign(this, { app, participant, session, debug, rng });
     this.player = app.player;
@@ -29,7 +34,9 @@ export class Study {
     this.visited = new Set();
     this.time = 0;
     this.nextLog = 0;
-    this.phase = 'intro';
+    this.phase = 'break'; // break (screens between trials) | learning | test | done
+    this.practicing = false;
+    this.practiceIndex = -1;
     this.pointIndex = -1;
     this.question = null;
     this.targets = [];
@@ -46,7 +53,8 @@ export class Study {
     this.uploader = new Uploader({ studyCode, participant, session,
       files: { pointing: this.answers, path: this.path, meta: this.meta } });
     console.info('Trial order:', this.trials.map(([m, r]) => `${m} route ${r}`).join(', '));
-    this.nextTrial();
+    if (PRACTICE && app.practice && PRACTICE_MODES.length) this.nextPractice();
+    else this.nextTrial();
   }
 
   get maze() { return this.app.world.maze; }
@@ -54,6 +62,11 @@ export class Study {
   get bird() { return this.app.mode === BIRD; }
 
   get trial() { return this.trials[this.trialIndex]; }
+
+  /** Inside a trial or the practice (also on the screens between test places): no pausing there. */
+  get inTrial() { return this.phase === 'learning' || this.phase === 'test'; }
+
+  get currentPictures() { return (this.practicing ? this.app.practicePictures : this.pictures)[this.app.mode]; }
 
   get blocking() { return this.screenAction !== null || this.phase === 'done'; }
 
@@ -110,29 +123,78 @@ export class Study {
 
   get explored() { return this.cells.length ? this.visited.size / this.cells.length : 0; }
 
+  get extraTime() { return this.practicing ? PRACTICE_EXTRA_TIME : EXTRA_LEARNING_TIME; }
+
+  get title() {
+    if (!this.practicing) return `Trial ${this.trialIndex + 1} of ${this.trials.length}`;
+    return PRACTICE_MODES.length > 1 ? `Practice ${this.practiceIndex + 1} of ${PRACTICE_MODES.length}` : 'Practice';
+  }
+
+  showLearningScreen(intro) {
+    const mode = this.app.mode;
+    const view = VIEW_NAMES[mode] ?? 'First-person view';
+    const move = mode === BIRD ? 'with W A S D' : 'with W A S D and look around with the mouse';
+    const t = this.extraTime;
+    const more = t >= 60 ? `${t / 60} more minute${t !== 60 ? 's' : ''}` : `${t} more seconds`;
+    this.showScreen(
+      `${this.title} – ${view}\n\n${intro}`
+      + `Learning phase: explore the maze. Move ${move}.\n\nRemember well where these landmarks are:`,
+      () => this.startLearning(),
+      {
+        pictures: Object.values(this.currentPictures),
+        below: 'The circle in the top right corner fills up as you explore the maze. '
+          + `Once it is full, you have ${more} to keep exploring, `
+          + 'then the test starts by itself. You can also start it earlier with Enter.\n\n'
+          + 'During a trial you can not pause: please take breaks only between the trials.\n\nClick to start.',
+      },
+    );
+  }
+
+  // ---------- Practice: a small maze with two landmarks, one test place; nothing is saved ----------
+
+  nextPractice() {
+    this.practiceIndex++;
+    if (this.practiceIndex >= PRACTICE_MODES.length) return this.endPractice();
+    this.practicing = true;
+    this.phase = 'break';
+    this.app.setTrial(PRACTICE_MODES[this.practiceIndex], PRACTICE_ROUTE);
+    const maze = this.maze;
+    this.points = maze.testPoints().map(([number, position]) => ({
+      number, position, heading: PRACTICE_HEADING, targets: maze.landmarks().map(([kind, pos]) => [kind, pos]), near: [],
+    }));
+    this.pointIndex = -1;
+    this.showLearningScreen(this.practiceIndex === 0
+      ? 'Before the study starts, a short practice in a small maze with two landmarks. It works just like the real '
+        + 'trials, so you can get to know the task and check that everything works. The practice is not saved.\n\n'
+      : '');
+  }
+
+  endPractice() {
+    this.practicing = false;
+    this.phase = 'break';
+    this.player.setPointing(false);
+    this.time = 0;
+    this.nextLog = 0;
+    this.showScreen(
+      'Practice done!\n\nIf you could walk, look around and point, everything works. '
+      + `If something did not work, please tell ${CONTACT} before you go on.\n\n`
+      + `Now the study starts: ${this.trials.length} trials. Click to start.`,
+      () => this.nextTrial(),
+    );
+  }
+
+  // ---------- Trials ----------
+
   nextTrial() {
     if (this.trialIndex >= 0) this.endTrial();
+    this.phase = 'break';
     this.trialIndex++;
     if (this.trialIndex >= this.trials.length) return this.finish();
     const [mode, route] = this.trial;
     this.app.setTrial(mode, route);
     this.points = planTest(this.app.routes.get(route), this.rng);
     this.pointIndex = -1;
-    const bird = mode === BIRD;
-    const view = VIEW_NAMES[mode] ?? 'First-person view';
-    const move = bird ? 'with W A S D' : 'with W A S D and look around with the mouse';
-    const minutes = EXTRA_LEARNING_TIME / 60;
-    this.showScreen(
-      `Trial ${this.trialIndex + 1} of ${this.trials.length} – ${view}\n\n`
-      + `Learning phase: explore the maze. Move ${move}.\n\nRemember well where these landmarks are:`,
-      () => this.startLearning(),
-      {
-        pictures: Object.values(this.pictures[mode]),
-        below: 'The circle in the top right corner fills up as you explore the maze. '
-          + `Once it is full, you have ${minutes} more minute${minutes !== 1 ? 's' : ''} to keep exploring, `
-          + 'then the test starts by itself. You can also start it earlier with Enter.\n\nClick to start.',
-      },
-    );
+    this.showLearningScreen('');
   }
 
   startLearning() {
@@ -140,7 +202,6 @@ export class Study {
     this.cells = this.maze.cells();
     this.visited = new Set();
     this.extraLeft = null;
-    this.player.setLeash(null);
     this.player.setPointing(false);
     this.player.reset();
     this.frames.reset();
@@ -148,7 +209,7 @@ export class Study {
     this.ui.show(this.ui.progressBox);
     this.ui.setStatus('');
     this.ui.show(this.ui.status);
-    this.ui.setHelp(`WASD: move | Shift: run\n${this.bird ? '' : 'Mouse: look around | '}R: back to start | Esc: pause`);
+    this.ui.setHelp(`WASD: move | Shift: run\n${this.bird ? '' : 'Mouse: look around | '}R: back to start`);
     this.event('start_learning');
   }
 
@@ -159,7 +220,7 @@ export class Study {
     if (!complete) return;
     if (this.extraLeft === null) {
       this.event('learning_complete');
-      this.extraLeft = EXTRA_LEARNING_TIME;
+      this.extraLeft = this.extraTime;
     }
     this.extraLeft -= dt;
     if (this.extraLeft <= 0) {
@@ -180,19 +241,21 @@ export class Study {
     this.ui.show(this.ui.progressBox, false);
     this.ui.show(this.ui.status, false);
     const turn = this.bird ? 'Turn the arrow with the mouse' : 'Turn with the mouse';
+    const look = this.bird ? 'look at the map around you' : 'look around with the mouse';
     this.showScreen(
-      `Trial ${this.trialIndex + 1} of ${this.trials.length} – Test phase\n\n`
-      + 'You will now be taken to different places in this maze. '
-      + 'There you can walk a few steps and look around to find out where you are.\n\n'
+      `${this.title} – Test phase\n\n`
+      + `You will now be taken to ${this.points.length > 1 ? 'different places' : 'a place'} in this maze. `
+      + `There you can not walk, only ${look} to find out where you are.\n\n`
       + `Then you will see a picture of a landmark. ${turn} to face exactly towards it `
-      + '(in a straight line, through the walls) and click.\n\nClick to start.',
+      + '(in a straight line, through the walls) and click.'
+      + (this.practicing ? ' In the practice you are told how close you were.' : '') + '\n\nClick to start.',
       () => this.nextPoint(),
     );
   }
 
   nextPoint() {
     this.pointIndex++;
-    if (this.pointIndex >= this.points.length) return this.nextTrial();
+    if (this.pointIndex >= this.points.length) return this.practicing ? this.nextPractice() : this.nextTrial();
     this.player.setPointing(false);
     this.showScreen(`Place ${this.pointIndex + 1} of ${this.points.length}\n\nClick to go there.`, () => this.enterPoint());
   }
@@ -200,9 +263,8 @@ export class Study {
   enterPoint() {
     const { number, position, heading, targets } = this.points[this.pointIndex];
     this.player.teleport(position, heading);
-    this.player.setLeash(position, TEST_MOVE_RADIUS);
-    this.player.setPointing(true);
-    this.ui.setHelp(`WASD: walk a few steps\n${this.bird ? 'Mouse: turn the arrow' : 'Mouse: look around'} | Click: confirm direction`);
+    this.player.setPointing(true); // turning only
+    this.ui.setHelp(`${this.bird ? 'Mouse: turn the arrow' : 'Mouse: look around'} | Click: confirm direction`);
     this.targets = [...targets];
     this.event(`teleport_point_${number}`);
     this.ask();
@@ -217,12 +279,13 @@ export class Study {
     this.question = this.targets.shift();
     this.answerTime = 0;
     const turn = this.bird ? 'Turn the arrow towards this landmark' : 'Turn towards this landmark';
-    this.ui.showPicture(this.pictures[this.app.mode][this.question[0]]);
+    this.ui.showPicture(this.currentPictures[this.question[0]]);
     this.ui.setPrompt(`${turn} and click.`);
     this.ui.show(this.ui.prompt);
   }
 
   answer(skipped = false) {
+    if (this.practicing) return this.answerPractice(skipped);
     const { number, heading: startHeading, near } = this.points[this.pointIndex];
     const [kind, target] = this.question;
     const [mode, route] = this.trial;
@@ -247,6 +310,21 @@ export class Study {
     setTimeout(() => this.ask(), SAVED_PAUSE * 1000);
   }
 
+  /** Practice: nothing is saved; feedback how close the answer was. */
+  answerPractice(skipped) {
+    const [kind, target] = this.question;
+    const error = pmod(compass(this.player.heading) - bearing(this.player.pos, target) + 180, 360) - 180;
+    const off = Math.round(Math.abs(error));
+    this.question = null;
+    this.ui.show(this.ui.picture, false);
+    let text = 'Skipped';
+    if (!skipped && off <= WELL_DONE) text = `Well done: only ${off}° off.`;
+    else if (!skipped) text = `${off}° off: the ${NAMES[kind]} is further to the ${error > 0 ? 'left' : 'right'}.`;
+    this.ui.setPrompt(text);
+    this.cooldown = FEEDBACK_PAUSE;
+    setTimeout(() => this.ask(), FEEDBACK_PAUSE * 1000);
+  }
+
   /** After every trial: one meta row, then save everything written so far. */
   endTrial() {
     const [mode, route] = this.trial;
@@ -260,7 +338,7 @@ export class Study {
 
   finish(quit = false) {
     if (this.phase === 'done') return;
-    if (quit && this.trialIndex < this.trials.length) this.endTrial(); // meta row of the unfinished trial
+    if (quit && this.trialIndex >= 0 && this.trialIndex < this.trials.length) this.endTrial(); // meta row of the unfinished trial
     this.phase = 'done';
     this.player.setPointing(false);
     this.event(quit ? 'quit' : 'end');

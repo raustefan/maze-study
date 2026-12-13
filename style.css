@@ -59,6 +59,11 @@ html, body {
   font-size: clamp(16px, 3vmin, 28px);
 }
 
+#relock {
+  position: absolute; left: 50%; top: 38%; transform: translateX(-50%); padding: 12px 22px; border-radius: 8px;
+  background: #000000b3; font-size: clamp(16px, 2.8vmin, 26px); text-shadow: none;
+}
+
 #picture {
   position: absolute; right: 3vmin; bottom: 3vmin; width: 26vmin; height: 26vmin; padding: 1vmin;
   background: #ffffffe6; border-radius: 0.5vmin;

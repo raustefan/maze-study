@@ -3,18 +3,22 @@
 // First person: from the front at eye level, a little from the side. Bird's-eye: straight from above, north up.
 import * as THREE from 'three';
 
-import { addHeadLight, BOX } from './world.js';
+import { addHeadLight, BOX, LAWN } from './world.js';
 
 const PICTURE_SIZE = 256;
 const RENDER_SIZE = 512; // rendered larger and scaled down: smoother edges
 const FOV = 30;
 const ANGLE = 25;
-const LAWN = [0.7, 1.0, 0.45];
 
-/** {kind: data URL} for one view. */
-export function captureLandmarks(renderer, scene, world, topDown) {
+/** {kind: data URL} for one view; set: world.mainSet or world.practiceSet. */
+export function captureLandmarks(renderer, scene, world, topDown, set = world.mainSet) {
   const lawn = world.make(BOX, [0, 0, -0.25], [300, 300, 0.25], LAWN, 'grass', { collide: false });
-  const hide = [world.wallsNode, world.floor, world.outside, world.markerNode];
+  const sets = [world.mainSet, world.practiceSet].filter(Boolean);
+  const hide = [world.wallsNode, world.markerNode, ...sets.flatMap((s) => [s.floor, s.outside])];
+  const groups = sets.map((s) => s.group);
+  const groupsVisible = groups.map((g) => g.visible);
+  groups.forEach((g) => { g.visible = true; });
+  const allNodes = sets.flatMap((s) => [...s.landmarkNodes.values()].map((l) => l.node));
   const wasVisible = hide.map((o) => o.visible);
   hide.forEach((o) => { o.visible = false; });
   const fog = scene.fog;
@@ -29,8 +33,8 @@ export function captureLandmarks(renderer, scene, world, topDown) {
   target.texture.colorSpace = THREE.SRGBColorSpace;
   const pictures = {};
   try {
-    for (const [kind, { node, height }] of world.landmarkNodes) {
-      world.landmarkNodes.forEach((other) => { other.node.visible = other.node === node; });
+    for (const [kind, { node, height }] of set.landmarkNodes) {
+      allNodes.forEach((other) => { other.visible = other === node; });
       const [x, y] = [node.position.x, node.position.y];
       if (topDown) {
         camera.position.set(x, 20, -y);
@@ -50,8 +54,9 @@ export function captureLandmarks(renderer, scene, world, topDown) {
     }
   } finally {
     renderer.setRenderTarget(null);
-    world.landmarkNodes.forEach((other) => { other.node.visible = true; });
+    allNodes.forEach((other) => { other.visible = true; });
     hide.forEach((o, i) => { o.visible = wasVisible[i]; });
+    groups.forEach((g, i) => { g.visible = groupsVisible[i]; });
     scene.fog = fog;
     scene.remove(camera);
     world.root.remove(lawn);

@@ -1,5 +1,5 @@
 // The player: looking around (pointer lock), walking, sprinting, collision, head bobbing; first person or
-// bird's-eye. State in maze coordinates (x east, y north, z up), headings in
+// bird's-eye. While pointing (test) only turning, no walking. State in maze coordinates (x east, y north, z up), headings in
 // Panda degrees (0 = north, 90 = west).
 import {
   BIRD_CAMERA_HEIGHT, BOB_HEIGHT, BOB_STRIDE, BOB_SWAY, EYE_HEIGHT, FOV, GRAVITY, JUMP_ENABLED, JUMP_SPEED,
@@ -110,6 +110,10 @@ export class Player {
       dir = [forward[0] * f + right[0] * r, forward[1] * f + right[1] * r];
       sprinting = Boolean(key('KeyW') && !key('KeyS') && shift); // forward only
       this.heading = this.camH;
+    }
+    if (this.pointing) { // test: turn only, no walking
+      dir = [0, 0];
+      sprinting = false;
     }
     const speed = sprinting ? SPRINT_SPEED : WALK_SPEED;
     const length = Math.hypot(dir[0], dir[1]);

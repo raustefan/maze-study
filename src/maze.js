@@ -10,10 +10,11 @@ export const WALL = '#';
 export const FLOOR = '.';
 export const START = 'S';
 export const TEST_POINT_CHARS = '123456789';
-export const LANDMARKS = { F: 'fountain', M: 'statue', T: 'tree', B: 'bench', O: 'obelisk', L: 'lamp', P: 'planter' };
+export const LANDMARKS = { F: 'fountain', M: 'statue', T: 'tree', B: 'bench', O: 'obelisk', L: 'lamp', P: 'planter',
+  W: 'well', G: 'flag' }; // W and G: practice maze only
 export const NAMES = {
   fountain: 'fountain', statue: 'statue', tree: 'tree', bench: 'bench', obelisk: 'obelisk',
-  lamp: 'street lamp', planter: 'flower tub',
+  lamp: 'street lamp', planter: 'flower tub', well: 'well', flag: 'flag',
 };
 
 export function parseLayout(text) {

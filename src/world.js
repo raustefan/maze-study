@@ -6,32 +6,35 @@
 import * as THREE from 'three';
 
 import {
-  AMBIENT, BORDER_COLORS, HAZE, HEAD_LIGHT, LIGHT_COLOR, SKY_HORIZON, SKY_ZENITH, TOP_LIGHT, VIEW_DISTANCE, WALL_HEIGHT,
+  AMBIENT, BORDER_COLORS, HAZE, HEAD_LIGHT, LIGHT_COLOR, PRACTICE_ROUTE, SKY_HORIZON, SKY_ZENITH, TOP_LIGHT, VIEW_DISTANCE, WALL_HEIGHT,
 } from './config.js';
 
-// Colours (sRGB)
-const LAWN = [0.7, 1.0, 0.45];
-const WALL = [1.0, 0.97, 0.92];
-const PLINTH = [0.8, 0.78, 0.74];
-const CAP = [0.95, 0.93, 0.9];
-const MARBLE = [0.95, 0.94, 0.92];
-const GOLD = [1.0, 0.78, 0.3];
-const LEAVES_DARK = [0.22, 0.6, 0.2];
-const WATER = [0.25, 0.55, 0.95];
-const SPRAY = [0.85, 0.93, 1.0];
-const BRONZE = [0.75, 0.5, 0.28];
-const BARK = [1.0, 0.85, 0.7];
-const LEAVES = [0.35, 0.8, 0.3];
+// Colours (sRGB). They tint the textures: muted, close to real materials.
+export const LAWN = [0.72, 0.8, 0.6];
+const WALL = [0.9, 0.87, 0.82];
+const PLINTH = [0.68, 0.66, 0.63];
+const CAP = [0.84, 0.82, 0.78];
+const MARBLE = [0.88, 0.87, 0.85];
+const GOLD = [0.76, 0.62, 0.38];
+const LEAVES_DARK = [0.27, 0.4, 0.24];
+const WATER = [0.3, 0.42, 0.5];
+const SPRAY = [0.8, 0.85, 0.88];
+const BRONZE = [0.5, 0.4, 0.3];
+const BARK = [0.82, 0.74, 0.66];
+const LEAVES = [0.38, 0.52, 0.32];
 const OUTSIDE = [0.12, 0.12, 0.13];
-const METAL = [0.15, 0.17, 0.16];
-const WOOD = [0.72, 0.45, 0.22];
-const GRANITE = [0.5, 0.5, 0.56];
-const GLOW = [1.0, 0.92, 0.55];
-const CLAY = [0.8, 0.42, 0.25];
-const SOIL = [0.25, 0.17, 0.1];
-const RED = [0.95, 0.15, 0.2];
-const YELLOW = [1.0, 0.85, 0.1];
-const PURPLE = [0.6, 0.25, 0.85];
+const METAL = [0.16, 0.17, 0.17];
+const WOOD = [0.58, 0.44, 0.32];
+const GRANITE = [0.5, 0.5, 0.52];
+const GLOW = [1.0, 0.9, 0.7];
+const CLAY = [0.66, 0.43, 0.32];
+const SOIL = [0.25, 0.18, 0.12];
+const RED = [0.72, 0.24, 0.24];
+const YELLOW = [0.84, 0.72, 0.3];
+const PURPLE = [0.5, 0.34, 0.6];
+const STONE = [0.7, 0.68, 0.64];
+const CLOTH = [0.72, 0.4, 0.26];
+const POLE = [0.8, 0.8, 0.78];
 
 // CC0 textures from Poly Haven (textures/LICENSE.md), 1024 px WebP.
 // Value: [file, tile size in metres]
@@ -206,11 +209,13 @@ export function addHeadLight(camera) {
 // ---------- World ----------
 
 export class World {
-  constructor(scene, textures, routes) {
+  /** practice: Maze of the practice route, or null. */
+  constructor(scene, textures, routes, practice = null) {
     usePandaFog();
     this.scene = scene;
     this.textures = textures;
     this.routes = routes; // Map: number -> {maze, points}
+    this.practice = practice;
     this.materials = new Map();
     this.root = new THREE.Group();
     this.root.rotation.x = -Math.PI / 2; // maze z up -> three.js y up
@@ -232,47 +237,62 @@ export class World {
     topLight.position.set(0, 1, 0);
     scene.add(topLight, topLight.target);
 
-    this.colliders = []; // {lo: [x, y, z], hi: [x, y, z]}
-    this.landmarkNodes = new Map(); // kind -> {node, height}
-    const first = routes.values().next().value.maze;
-    this.build(first);
-    this.fixedColliders = [...this.colliders];
+    this.colliders = []; // {lo: [x, y, z], hi: [x, y, z]}; the active set's and the walls of the current route
+    // Floor and landmarks: one set for the study routes (the same on every route), one for the practice maze.
+    this.mainSet = this.build(routes.values().next().value.maze);
+    this.practiceSet = practice ? this.build(practice) : null;
+    this.landmarkNodes = this.mainSet.landmarkNodes; // kind -> {node, height}
     this.wallsNode = null;
     this.setRoute(routes.keys().next().value);
     this.markerNode = this.makeMarker();
   }
 
+  get isPractice() { return this.route === PRACTICE_ROUTE; }
+
   get maze() {
-    return this.routes.get(this.route).maze;
+    return this.isPractice ? this.practice : this.routes.get(this.route).maze;
   }
 
+  /** Floor, outside and landmarks of a maze in their own group, with their own colliders. */
   build(maze) {
-    this.floor = this.make(BOX, [0, 0, -0.25], [maze.width / 2, maze.depth / 2, 0.25], LAWN, 'grass');
-    this.outside = this.make(BOX, [0, 0, -0.3], [maze.width / 2 + 30, maze.depth / 2 + 30, 0.29], OUTSIDE, null,
-      { collide: false });
+    const group = new THREE.Group();
+    this.root.add(group);
+    const colliders = [];
+    const saved = this.colliders;
+    this.colliders = colliders;
+    const floor = this.make(BOX, [0, 0, -0.25], [maze.width / 2, maze.depth / 2, 0.25], LAWN, 'grass', { parent: group });
+    const outside = this.make(BOX, [0, 0, -0.3], [maze.width / 2 + 30, maze.depth / 2 + 30, 0.29], OUTSIDE, null,
+      { collide: false, parent: group });
+    const landmarkNodes = new Map();
     for (const [kind, [x, y], heading] of maze.landmarks()) {
       const node = new THREE.Group();
       node.name = kind;
       node.position.set(x, y, 0);
       node.rotation.z = (heading * Math.PI) / 180;
-      this.root.add(node);
+      group.add(node);
       let [halfX, halfY, height] = this[kind](node);
       if (heading % 180) [halfX, halfY] = [halfY, halfX];
       this.block(x, y, halfX, halfY, height);
-      this.landmarkNodes.set(kind, { node, height });
+      landmarkNodes.set(kind, { node, height });
     }
+    this.colliders = saved;
+    return { group, floor, outside, landmarkNodes, colliders };
   }
 
+  /** number: a route number, or PRACTICE_ROUTE. */
   setRoute(number) {
     this.route = number;
     const maze = this.maze;
+    const set = this.isPractice ? this.practiceSet : this.mainSet;
+    this.mainSet.group.visible = set === this.mainSet;
+    if (this.practiceSet) this.practiceSet.group.visible = set === this.practiceSet;
     if (this.wallsNode) {
       this.root.remove(this.wallsNode);
       this.wallsNode.traverse((o) => o.geometry?.dispose());
     }
     this.wallsNode = new THREE.Group();
     this.root.add(this.wallsNode);
-    this.colliders.splice(0, this.colliders.length, ...this.fixedColliders); // in place: the player keeps it
+    this.colliders.splice(0, this.colliders.length, ...set.colliders); // in place: the player keeps it
     const parent = this.wallsNode;
     for (const [x0, y0, x1, y1] of maze.walls()) {
       this.make(BOX, [(x0 + x1) / 2, (y0 + y1) / 2, WALL_HEIGHT / 2], [(x1 - x0) / 2, (y1 - y0) / 2, WALL_HEIGHT / 2],
@@ -384,6 +404,26 @@ export class World {
     }
     this.part(node, SPHERE, [0, 0, 1.08], [0.14, 0.14, 0.1], RED);
     return [0.55, 0.55, 1.15];
+  }
+
+  // Practice landmarks
+
+  well(node) {
+    this.part(node, CYLINDER, [0, 0, 0.4], [0.7, 0.7, 0.4], STONE, 'stone', { segments: 20 });
+    this.part(node, CYLINDER, [0, 0, 0.41], [0.55, 0.55, 0.4], WATER, null, { segments: 20 });
+    for (const dx of [-0.62, 0.62]) this.part(node, BOX, [dx, 0, 1.2], [0.06, 0.06, 0.8], WOOD, 'wood');
+    this.part(node, BOX, [0, 0, 1.75], [0.7, 0.04, 0.04], WOOD, 'wood');
+    this.part(node, CYLINDER, [0, 0, 1.35], [0.12, 0.12, 0.13], WOOD, 'wood', { topRadius: 0.14 });
+    this.part(node, CYLINDER, [0, 0, 2.25], [0.95, 0.95, 0.25], CLAY, 'plaster', { segments: 4, startAngle: 45, topRadius: 0.0 });
+    return [0.75, 0.75, 2.5];
+  }
+
+  flag(node) {
+    this.part(node, BOX, [0, 0, 0.12], [0.35, 0.35, 0.12], STONE, 'stone');
+    this.part(node, CYLINDER, [0, 0, 1.4], [0.05, 0.05, 1.3], POLE, null, { topRadius: 0.035 });
+    this.part(node, SPHERE, [0, 0, 2.75], [0.07, 0.07, 0.07], GOLD, 'plaster');
+    this.part(node, BOX, [0.55, 0, 2.35], [0.5, 0.015, 0.3], CLOTH, 'plaster');
+    return [0.35, 0.35, 2.8];
   }
 
   /** Player figure for the bird's-eye view: red dot with a white arrow (north = 0°) and the test pointer line. */

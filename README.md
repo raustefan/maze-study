@@ -7,7 +7,7 @@ order.
 - **Study:** https://maze-study-rho.vercel.app. Send each participant `…/?code=<STUDY_CODE>&participant=P07`.
 - **Data:** saved after every trial to the private repo
   [sofiyapamaranova/navigation-data](https://github.com/sofiyapamaranova/navigation-data) (`results/`).
-- **Deploys:** every push to `main` (Vercel project `maze-study`, root directory `web`).
+- **Deploys:** every push to `main` (Vercel project `maze-study`, root directory: the repository root).
 
 ```
 browser (static site) ──POST CSV──▶ /api/upload (Vercel function, holds the token) ──GitHub API──▶ navigation-data/results
@@ -15,18 +15,22 @@ browser (static site) ──POST CSV──▶ /api/upload (Vercel function, hold
 
 ## Study design
 
-- **Routes:** three floor plans ([`web/layouts/`](web/layouts)) with the same border, start, landmarks and test
+- **Routes:** three floor plans ([`layouts/`](layouts)) with the same border, start, landmarks and test
   points; a few inner walls differ. The outer walls are painted per side (north blue, east yellow, south red,
   west green). There is no sun and there are no shadows.
 - **Views:** *first person* (mouse look) and *bird's-eye* (top-down, north up, only a 7 m circle visible).
+- **Practice:** before the first trial, a small maze with two landmarks of its own (well, flag) and one test
+  place, in the first-person view. The participant gets feedback on each answer; nothing is saved.
 - **Order:** shuffled per participant (seed = participant ID, so the same ID gives the same order), never the same
   route twice in a row.
 - **Learning:** a ring fills as the participant explores. Once it is full, they have 5 more minutes (or press
   Enter to start the test).
-- **Test:** at test points 1, 3 and 5 they may walk up to 4.5 m, then turn towards 3 landmarks they can't see from
-  there (shown as pictures) and click.
+- **Test:** at test points 1, 3 and 5 they can only turn, not walk. They turn towards 3 landmarks they can't see
+  from there (shown as pictures) and click.
+- **No pausing inside a trial:** `Esc` or switching windows only releases the mouse (logged as `mouse_released` /
+  `tab_hidden`); the trial goes on. The pause menu (with *Quit*) is available only on the screens between trials.
 
-All values are in [`web/src/config.js`](web/src/config.js).
+All values, including the practice maze, are in [`src/config.js`](src/config.js).
 
 ## Data
 
@@ -43,34 +47,33 @@ To plot a session (needs `pip install matplotlib`):
 
 ```sh
 git clone https://github.com/sofiyapamaranova/navigation-data.git
-python web/tools/plot_results.py navigation-data/results     # newest complete session, or pass a _pointing.csv
+python tools/plot_results.py navigation-data/results     # newest complete session, or pass a _pointing.csv
 ```
 
 ## Controls
 
 `W A S D` walk (`Shift` sprint) · mouse looks around / turns the pointer · click confirms · `R` back to start ·
-`Enter` starts the test early · `Esc` pauses. With `#debug` in the URL, `F9` skips the learning phase or a
+`Enter` starts the test early · `Esc` pauses (between trials only). With `#debug` in the URL, `F9` skips the learning phase or a
 question.
 
 
 ## Development
 
 ```sh
-cd web
 python -m http.server 8000     # http://localhost:8000/?participant=pilot&code=x#debug  (plays without uploads)
 npm test                       # Node 20+
 ```
 
-After editing a floor plan in `web/layouts/` or a value in `config.js`, run `node tools/build-routes.mjs`, then
+After editing a floor plan in `layouts/` or a value in `config.js`, run `node tools/build-routes.mjs`, then
 `npm test`. The script checks the plans and prints which landmarks are asked at each test point.
 
 | Path | Content |
 |---|---|
-| `web/index.html`, `style.css` | start screen and overlay |
-| `web/src/` | `world.js` scene · `player.js` movement · `study.js` flow · `plan.js` trial order · `maze.js` floor plans · `log.js` CSV + upload · `rng.js` seeded random generator |
-| `web/api/upload.js` | Vercel function, no dependencies |
-| `web/layouts/`, `web/data/routes.json` | floor plans and the generated questions |
-| `web/tools/` | `build-routes.mjs`, `plot_results.py` |
+| `index.html`, `style.css` | start screen and overlay |
+| `src/` | `world.js` scene · `player.js` movement · `study.js` flow · `plan.js` trial order · `maze.js` floor plans · `log.js` CSV + upload · `rng.js` seeded random generator |
+| `api/upload.js` | Vercel function, no dependencies |
+| `layouts/`, `data/routes.json` | floor plans and the generated questions |
+| `tools/` | `build-routes.mjs`, `plot_results.py` |
 
 ## Credits
 

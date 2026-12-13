@@ -6,10 +6,10 @@ export const WALL_THICKNESS = 0.3;     // m
 export const WALL_HEIGHT = 3.0;        // m, above eye height -> you can't look over the walls
 export const START_HEADING = 0;        // degrees, 0 = north (top of the floor plan), 90 = west
 export const BORDER_COLORS = {         // outer walls, one colour per side (sRGB)
-  north: [0.22, 0.45, 0.9],   // blue
-  east: [1.0, 0.8, 0.15],     // yellow
-  south: [0.85, 0.22, 0.2],   // red
-  west: [0.25, 0.7, 0.35],    // green
+  north: [0.32, 0.43, 0.6],   // blue (muted, like painted plaster)
+  east: [0.8, 0.68, 0.36],    // yellow ochre
+  south: [0.66, 0.32, 0.28],  // brick red
+  west: [0.36, 0.52, 0.37],   // sage green
 };
 
 // Views
@@ -28,8 +28,24 @@ export const EXTRA_LEARNING_TIME = 300.0; // s
 export const EXPLORE_DISTANCE = 6.0;   // m
 export const SKIP_KEY = 'F9';          // experimenter (only with #debug in the URL): skip learning / a question.
                                        // Not F12: browsers open the developer tools with it.
-export const TEST_MOVE_RADIUS = 4.5;   // m
+export const TEST_MOVE_RADIUS = 4.5;   // m, area around a test point checked for visible landmarks (they are not
+                                       // asked there). You can't walk in the test, only turn: this is a safety margin.
 export const TEST_RANDOM_ORDER = true;
+export const PRACTICE = true;          // a small practice maze with two landmarks before the first trial (not saved)
+export const PRACTICE_ROUTE = 'practice';
+export const PRACTICE_MODES = [FIRST_PERSON]; // views to practise in, e.g. [FIRST_PERSON, BIRD]
+export const PRACTICE_EXTRA_TIME = 20.0; // s, after the practice maze is fully explored
+export const PRACTICE_HEADING = 90;    // degrees, facing direction at the practice test point
+// Floor plan as in layouts/route_*.txt. W well, G flag (practice only), 1 the test point.
+export const PRACTICE_LAYOUT = [
+  '#########',
+  '#W..#...#',
+  '###.#.#.#',
+  '#...#S#G#',
+  '###.#.#.#',
+  '#1....#.#',
+  '#########',
+];
 export const LOG_INTERVAL = 0.1;       // s between two rows in the path log
 
 // Controls
@@ -55,13 +71,13 @@ export const BOB_HEIGHT = 0.06;
 export const BOB_SWAY = 0.04;
 
 // Light
-export const SKY_ZENITH = [0.1, 0.36, 0.9];
-export const SKY_HORIZON = [0.68, 0.83, 0.98];
+export const SKY_ZENITH = [0.36, 0.5, 0.7];
+export const SKY_HORIZON = [0.76, 0.81, 0.86];
 export const HAZE = 0.004;             // Panda3D exponential fog density (converted for three.js in world.js)
 export const TOP_LIGHT = 3.5;
 export const HEAD_LIGHT = 2.5;
 export const LIGHT_COLOR = [1.0, 0.97, 0.92];
-export const AMBIENT = [0.6, 0.65, 0.72];
+export const AMBIENT = [0.55, 0.57, 0.6];
 export const VIEW_DISTANCE = 1500;
 
 // Browser version only

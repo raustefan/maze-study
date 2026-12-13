@@ -1,0 +1,14 @@
+# Not served: development files, docs and local leftovers
+tests
+tools
+node_modules
+.vercel
+README.md
+CLAUDE.md
+graphify-out
+.graphifyignore
+.claude
+.idea
+.venv
+maze
+test
