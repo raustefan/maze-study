@@ -1,8 +1,10 @@
-// Floor plan -> walls, cells, landmarks and test points. Port of maze/game/maze.py, no three.js in here
-// (tested with node: web/tests/maze.test.mjs). Coordinates as on the desktop: metres, maze centre = (0, 0),
+// Floor plan -> walls, cells, landmarks, test points and the questions per test point. No three.js in here
+// (tested with node: tests/maze.test.mjs). Coordinates: metres, maze centre = (0, 0),
 // x = east, y = north. Headings: 0 = north, 90 = west (Panda3D); compass: 0 = north, 90 = east.
-import { BIRD_VIEW_RADIUS, CELL_SIZE, EXPLORE_DISTANCE, PLAYER_RADIUS, WALL_THICKNESS } from './config.js';
-import { pmod } from './rng.js';
+import {
+  BIRD_VIEW_RADIUS, CELL_SIZE, EXPLORE_DISTANCE, PLAYER_RADIUS, TEST_MOVE_RADIUS, WALL_THICKNESS,
+} from './config.js';
+import { pmod, PyRandom } from './rng.js';
 
 export const WALL = '#';
 export const FLOOR = '.';
@@ -212,8 +214,43 @@ export class Maze {
     return !this.wallRects.some((w) => segmentHitsRect(p, p, w, PLAYER_RADIUS));
   }
 
-  /** Landmarks within the bird's-eye circle or in line of sight from p (only used for checks; the asked
-   * landmarks per test point come from data/routes.json, computed by the Python code). */
+  /** Points (grid `step`) reachable from `center` without moving further away than `radius`. */
+  reachable(center, radius = TEST_MOVE_RADIUS, step = 0.25) {
+    const [cx, cy] = center;
+    const seen = new Set(['0,0']);
+    const todo = [[0, 0]];
+    const spots = [[cx, cy]];
+    while (todo.length) {
+      const [i, j] = todo.pop();
+      for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
+        const p = [cx + a * step, cy + b * step];
+        if (!seen.has(`${a},${b}`) && Math.hypot(a * step, b * step) <= radius && this.free(p)
+          && this.visible([cx + i * step, cy + j * step], p)) {
+          seen.add(`${a},${b}`);
+          todo.push([a, b]);
+          spots.push(p);
+        }
+      }
+    }
+    return spots;
+  }
+
+  /** Landmarks you can see from the test point in either view (line of sight or inside the bird's-eye
+   * circle) from anywhere in the reachable area. These are never asked there. Sorted. */
+  nearLandmarks(point) {
+    const spots = this.reachable(point);
+    return this.landmarks().filter(([, pos]) => spots.some((s) => this.seesLandmark(s, pos))).map(([kind]) => kind).sort();
+  }
+
+  /** The `count` landmarks asked at test point `number`: drawn from those you can't see, with the point number
+   * as seed, so they are the same for every participant. */
+  testTargets(number, point, count) {
+    const near = this.nearLandmarks(point);
+    const asked = this.landmarks().map(([kind]) => kind).filter((kind) => !near.includes(kind)).sort();
+    return new PyRandom(number).sample(asked, Math.min(count, asked.length));
+  }
+
+  /** Visible from p: within the bird's-eye circle or in line of sight (an edge peeking out is enough). */
   seesLandmark(p, [x, y]) {
     const parts = [[x, y], [x + 0.5, y], [x - 0.5, y], [x, y + 0.5], [x, y - 0.5]];
     return parts.some((part) => dist(p, part) <= BIRD_VIEW_RADIUS || this.visible(p, part));

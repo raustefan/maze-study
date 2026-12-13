@@ -1,6 +1,6 @@
 // Python's random module (Mersenne Twister MT19937) in JavaScript, draw for draw:
-// the same seed gives the same trial order, test plan and start headings as the desktop version.
-// Checked against Python in web/tests/rng.test.mjs.
+// the same seed gives the same trial order, test plan and start headings as the original Python version of the study.
+// Checked against draws made by Python in tests/rng.test.mjs.
 
 const N = 624;
 const M = 397;

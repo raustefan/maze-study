@@ -1,15 +1,15 @@
 // The 3D scene: floor, landmarks (the same on every route), the walls of the current route, sky, light, fog,
-// player marker. Port of maze/game/world.py + graphics.py.
+// player marker.
 //
-// Everything is built in the desktop's coordinates (x = east, y = north, z = up, metres) inside `root`,
-// which is turned so that three.js's y is up: desktop (x, y, z) -> three.js (x, z, -y).
+// Everything is built in maze coordinates (x = east, y = north, z = up, metres) inside `root`,
+// which is turned so that three.js's y is up: maze (x, y, z) -> three.js (x, z, -y).
 import * as THREE from 'three';
 
 import {
   AMBIENT, BORDER_COLORS, HAZE, HEAD_LIGHT, LIGHT_COLOR, SKY_HORIZON, SKY_ZENITH, TOP_LIGHT, VIEW_DISTANCE, WALL_HEIGHT,
 } from './config.js';
 
-// Colours (sRGB), as in world.py
+// Colours (sRGB)
 const LAWN = [0.7, 1.0, 0.45];
 const WALL = [1.0, 0.97, 0.92];
 const PLINTH = [0.8, 0.78, 0.74];
@@ -33,7 +33,7 @@ const RED = [0.95, 0.15, 0.2];
 const YELLOW = [1.0, 0.85, 0.1];
 const PURPLE = [0.6, 0.25, 0.85];
 
-// CC0 textures from Poly Haven (assets/textures/LICENSE.md), shrunk to WebP by tools/make_textures.py.
+// CC0 textures from Poly Haven (textures/LICENSE.md), 1024 px WebP.
 // Value: [file, tile size in metres]
 const TEXTURES = {
   grass: ['leafy_grass_diff.webp', 2.0],
@@ -74,7 +74,7 @@ export async function loadTextures(renderer, base = 'textures/') {
   return Object.fromEntries(entries);
 }
 
-// ---------- Geometry (desktop coordinates, z up) ----------
+// ---------- Geometry (maze coordinates, z up) ----------
 
 /** Box with half axes (sx, sy, sz) around (0, 0, 0); UVs in metres like graphics.box_uvs. */
 function boxGeometry(sx, sy, sz, meters) {
@@ -213,7 +213,7 @@ export class World {
     this.routes = routes; // Map: number -> {maze, points}
     this.materials = new Map();
     this.root = new THREE.Group();
-    this.root.rotation.x = -Math.PI / 2; // desktop z up -> three.js y up
+    this.root.rotation.x = -Math.PI / 2; // maze z up -> three.js y up
     scene.add(this.root);
 
     scene.background = srgb(SKY_HORIZON);
@@ -226,7 +226,7 @@ export class World {
     this.sky.renderOrder = -1;
     scene.add(this.sky);
 
-    // No sun: every light is the same in all compass directions (see config.py).
+    // No sun: every light is the same in all compass directions .
     scene.add(new THREE.AmbientLight(linearColor(AMBIENT), Math.PI)); // simplepbr: ambient is not divided by π
     const topLight = new THREE.DirectionalLight(linearColor(LIGHT_COLOR), TOP_LIGHT);
     topLight.position.set(0, 1, 0);

@@ -1,20 +1,20 @@
-"""Plots how well one participant did in the 6 trials (3 routes x 2 views):
-top: the route walked while learning, per trial in the order played (with the pointing error of that trial);
-bottom: pointing error per trial in order (practice effect?) and per view and route.
-From the project folder:  python maze/plot_results.py  [pointing csv]   (default: newest complete run in maze/results)
-Saves a PNG next to the csv (…_summary.png)."""
+"""Plots one session of the maze study: top: the route walked while learning, per trial in the order played
+(with the pointing error of that trial); bottom: pointing error per trial in order and per view and route.
+
+    python web/tools/plot_results.py <folder or pointing csv> [--show]
+
+A folder (e.g. your clone of navigation-data/results) -> its newest complete session. Needs matplotlib
+(pip install matplotlib). Saves <session>_summary.png next to the csv. The maze comes from web/data/routes.json."""
 import csv
+import json
 import sys
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle
 
-from game.config import BIRD, FIRST_PERSON, ROUTES
-from game.maze import NAMES, Maze, load_layout
-
-HERE = Path(__file__).parent
-RESULTS = HERE / "results"
+FIRST_PERSON, BIRD = "first-person", "bird"
+ROUTES = json.loads((Path(__file__).resolve().parents[1] / "data" / "routes.json").read_text(encoding="utf-8"))["routes"]
 CHANCE = 90.0  # mean absolute error when pointing at random
 
 INK, INK2, GRID = "#191919", "#666666", "#e4e4e4"
@@ -25,28 +25,29 @@ LABELS = {FIRST_PERSON: "first person", BIRD: "bird's-eye"}
 
 def read(path):
     with open(path, newline="", encoding="utf-8") as f:
-        rows = list(csv.DictReader(f))
-    return rows
+        return list(csv.DictReader(f))
 
 
-def newest_complete():
-    runs = sorted(RESULTS.glob("*_pointing.csv"), key=lambda p: p.stat().st_mtime, reverse=True)
+def newest_complete(folder):
+    runs = sorted(folder.glob("*_pointing.csv"), key=lambda p: p.name[-28:], reverse=True)  # by session time
     for p in runs:
-        if any(r["event"] == "end" for r in read(p.with_name(p.name.replace("_pointing", "_path")))):
+        path = p.with_name(p.name.replace("_pointing", "_path"))
+        if path.exists() and any(r["event"] == "end" for r in read(path)):
             return p
-    sys.exit("No complete run found in " + str(RESULTS))
+    sys.exit(f"No complete session in {folder}")
 
 
 def draw_maze(ax, maze):
-    for x0, y0, x1, y1 in maze.wall_rects:
+    for x0, y0, x1, y1 in maze["walls"]:
         ax.add_patch(Rectangle((x0, y0), x1 - x0, y1 - y0, color="#9a9a9a", lw=0))
-    for kind, (x, y), _ in maze.landmarks():
+    for lm in maze["landmarks"]:
+        x, y = lm["position"]
         ax.plot(x, y, "s", ms=9, color=INK, zorder=4)
-        ax.annotate(NAMES[kind], (x, y), xytext=(0, 8), textcoords="offset points",
+        ax.annotate(lm["name"], (x, y), xytext=(0, 8), textcoords="offset points",
                     ha="center", fontsize=7.5, color=INK, zorder=5)
     ax.set_aspect("equal")
-    ax.set_xlim(-maze.width / 2 - 0.5, maze.width / 2 + 0.5)
-    ax.set_ylim(-maze.depth / 2 - 0.5, maze.depth / 2 + 0.5)
+    ax.set_xlim(-maze["width"] / 2 - 0.5, maze["width"] / 2 + 0.5)
+    ax.set_ylim(-maze["depth"] / 2 - 0.5, maze["depth"] / 2 + 0.5)
     ax.axis("off")
 
 
@@ -57,7 +58,7 @@ def mean(values):
 def main(pointing_path):
     answers = [t for t in read(pointing_path) if t["abs_error"] != ""]  # skipped questions have no answer
     path = read(pointing_path.with_name(pointing_path.name.replace("_pointing", "_path")))
-    mazes = {str(n): Maze(load_layout(p)) for n, p in ROUTES.items()}
+    mazes = {n: r["geometry"] for n, r in ROUTES.items()}
     who = path[0]["participant"]
     trials = []  # (trial number, mode, route) in the order played
     for r in path:
@@ -150,4 +151,7 @@ def style(ax):
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    main(Path(args[0]) if args else newest_complete())
+    if not args:
+        sys.exit(__doc__)
+    target = Path(args[0])
+    main(newest_complete(target) if target.is_dir() else target)

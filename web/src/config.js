@@ -1,5 +1,4 @@
-// All tuning values in one place. Mirrors maze/game/config.py: keep the two in step
-// (web/tests/config.test.mjs checks the shared values against the Python file).
+// All tuning values in one place. After changing maze or study values: node tools/build-routes.mjs, then npm test.
 
 // Maze
 export const CELL_SIZE = 4.5;          // m, width of a corridor
@@ -28,7 +27,7 @@ export const LEARNING_REQUIRED = 1.0;
 export const EXTRA_LEARNING_TIME = 300.0; // s
 export const EXPLORE_DISTANCE = 6.0;   // m
 export const SKIP_KEY = 'F9';          // experimenter (only with #debug in the URL): skip learning / a question.
-                                       // Not F12 as on the desktop: browsers open the developer tools with it.
+                                       // Not F12: browsers open the developer tools with it.
 export const TEST_MOVE_RADIUS = 4.5;   // m
 export const TEST_RANDOM_ORDER = true;
 export const LOG_INTERVAL = 0.1;       // s between two rows in the path log

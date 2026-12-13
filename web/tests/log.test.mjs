@@ -1,4 +1,4 @@
-// CSV format as study.py's CsvLog, uploads with retries.
+// CSV format (Python csv module style), uploads with retries.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -18,7 +18,7 @@ test('numbers as Python writes them: floats .3f, ints as they are, CRLF', () => 
   assert.equal(log.text(), 'a,b,c,d,e\r\nP07,3,-2.400,0.012,\r\n"x,y",0,0.000,"say ""hi""",fountain|lamp\r\n');
 });
 
-test('session stamp like the desktop file names', () => {
+test('session stamp for the file names', () => {
   assert.equal(sessionStamp(new Date(2027, 0, 14, 10, 30, 12)), '20270114-103012');
 });
 

@@ -1,4 +1,4 @@
-// On-screen interface as HTML on top of the canvas (port of maze/game/ui.py): help text, crosshair,
+// On-screen interface as HTML on top of the canvas: help text, crosshair,
 // bird's-eye view circle, progress ring, status, question prompt and picture, full screens, pause menu.
 const $ = (id) => document.getElementById(id);
 

@@ -1,4 +1,4 @@
-// Start screen, loading, renderer, input (pointer lock + keys), pause, game loop. Port of maze/game/app.py.
+// Start screen, loading, renderer, input (pointer lock + keys), pause, game loop.
 import * as THREE from 'three';
 
 import {
@@ -52,7 +52,7 @@ form.addEventListener('submit', async (e) => {
 
 async function start({ participant, studyCode }) {
   const session = sessionStamp();
-  const rng = await PyRandom.fromString(participant); // same ID -> same order as on the desktop
+  const rng = await PyRandom.fromString(participant); // same ID -> same order
   const routes = loadRoutes(await (await fetch('data/routes.json')).json());
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });

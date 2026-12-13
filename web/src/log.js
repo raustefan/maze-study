@@ -1,4 +1,4 @@
-// Session data: CSV files kept in memory (same columns and number format as study.py's CsvLog) and uploaded
+// Session data: CSV files kept in memory (Python csv style: floats with 3 decimals, CRLF) and uploaded
 // to /api/upload after every trial, with retries. If uploading fails, the files can be downloaded instead.
 import { UPLOAD_RETRIES, UPLOAD_URL } from './config.js';
 
@@ -37,7 +37,7 @@ export class CsvLog {
   }
 }
 
-/** Local time as in the desktop file names: 20270114-103012 */
+/** Local start time for the file names: 20270114-103012 */
 export function sessionStamp(date = new Date()) {
   const p = (n) => String(n).padStart(2, '0');
   return `${date.getFullYear()}${p(date.getMonth() + 1)}${p(date.getDate())}-${p(date.getHours())}${p(date.getMinutes())}${p(date.getSeconds())}`;

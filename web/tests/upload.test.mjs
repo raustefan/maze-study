@@ -23,7 +23,7 @@ function fakeGithub(...answers) {
 
 const noFetch = async () => assert.fail('GitHub must not be called');
 
-test('creates a new file with the desktop file name', async () => {
+test('creates a new file with the expected file name', async () => {
   const gh = fakeGithub([404, {}], [201, { content: {} }]);
   const [status, json] = await handleUpload('POST', good(), env, gh.fetchImpl);
   assert.equal(status, 200);

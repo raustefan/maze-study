@@ -1,11 +1,11 @@
-// Collision as in maze/tests/test_collision.py: stops at walls, slides along them, lands, bumps the head.
+// Collision: stops at walls, slides along them, lands, bumps the head.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { PLAYER_RADIUS } from '../src/config.js';
 import { moveAxis } from '../src/player.js';
 
-test('collision like the desktop version', () => {
+test('collision with walls, floor and ceilings', () => {
   const ground = { lo: [-400, -400, -0.5], hi: [400, 400, 0] };
   const wall = { lo: [1, -5, 0], hi: [2, 5, 3] };
   const p = { pos: [0, 0, 0], colliders: [ground, wall] };

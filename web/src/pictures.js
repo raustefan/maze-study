@@ -1,4 +1,4 @@
-// Pictures of the landmarks for the test questions, rendered at startup (port of maze/game/pictures.py):
+// Pictures of the landmarks for the test questions, rendered at startup:
 // each landmark alone on a lawn (no walls, so no hint where it stands).
 // First person: from the front at eye level, a little from the side. Bird's-eye: straight from above, north up.
 import * as THREE from 'three';

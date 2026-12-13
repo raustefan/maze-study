@@ -1,5 +1,5 @@
 // The player: looking around (pointer lock), walking, sprinting, collision, head bobbing; first person or
-// bird's-eye. Port of maze/game/player.py. State in desktop coordinates (x east, y north, z up), headings in
+// bird's-eye. State in maze coordinates (x east, y north, z up), headings in
 // Panda degrees (0 = north, 90 = west).
 import {
   BIRD_CAMERA_HEIGHT, BOB_HEIGHT, BOB_STRIDE, BOB_SWAY, EYE_HEIGHT, FOV, GRAVITY, JUMP_ENABLED, JUMP_SPEED,

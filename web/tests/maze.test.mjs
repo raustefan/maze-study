@@ -1,9 +1,11 @@
-// The JavaScript maze and study plan match the Python version (reference values: python web/tools/export_routes.py).
+// The maze and the study plan. fixtures.json holds reference values from the former Python version of the study:
+// as long as the layouts and config are unchanged, the browser must give exactly the same sessions.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import * as config from '../src/config.js';
+import { buildRoutes } from '../tools/build-routes.mjs';
 import { bearing, checkLayout, compass, Maze, segmentHitsRect } from '../src/maze.js';
 import { loadRoutes, planTest, planTrials } from '../src/plan.js';
 import { PyRandom } from '../src/rng.js';
@@ -20,14 +22,16 @@ const closeDeep = (a, b, msg = '') => {
   else assert.deepEqual(a, b, msg);
 };
 
-test('config.js has the values of game/config.py', () => {
-  for (const [key, value] of Object.entries(fixtures.config)) {
-    assert.deepEqual(config[key], value, key);
-  }
+const unchanged = JSON.stringify(Object.fromEntries([...routes].map(([n, r]) => [n, r.maze.grid]))) === JSON.stringify(fixtures.grids)
+  && Object.entries(fixtures.config).every(([key, value]) => JSON.stringify(config[key]) === JSON.stringify(value));
+const reference = { skip: unchanged ? false : 'layouts or config changed since the Python reference' };
+
+test('data/routes.json is up to date (else: node tools/build-routes.mjs)', () => {
+  assert.deepEqual(buildRoutes(), routesJson);
 });
 
 for (const [n, want] of Object.entries(fixtures.mazes)) {
-  test(`route ${n}: walls, cells, landmarks, line of sight as in Python`, () => {
+  test(`route ${n}: walls, cells, landmarks, line of sight as in Python`, reference, () => {
     const { maze } = routes.get(Number(n));
     close(maze.width, want.width, 'width');
     close(maze.depth, want.depth, 'depth');
@@ -44,7 +48,7 @@ for (const [n, want] of Object.entries(fixtures.mazes)) {
 }
 
 for (const [pid, want] of Object.entries(fixtures.sessions)) {
-  test(`participant ${pid}: same trial order and test plan as study.py`, async () => {
+  test(`participant ${pid}: same trial order and test plan as the Python version`, reference, async () => {
     const rng = await PyRandom.fromString(pid);
     const trials = planTrials(rng, [...routes.keys()]);
     assert.deepEqual(trials, want.trials);
@@ -74,7 +78,7 @@ test('the asked landmarks are never visible from the test point (bird circle or 
   }
 });
 
-test('helpers as in test_maze.py', () => {
+test('directions, line of sight, size, broken floor plans', () => {
   const wall = [0.0, -1.0, 0.3, 1.0];
   assert.ok(segmentHitsRect([-1, 0], [1, 0], wall) && !segmentHitsRect([-1, 2], [1, 2], wall));
   assert.ok(bearing([0, 0], [0, 5]) === 0 && Math.abs(bearing([0, 0], [5, 0]) - 90) < 1e-9);

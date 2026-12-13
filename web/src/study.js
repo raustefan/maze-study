@@ -1,4 +1,4 @@
-// Study flow (within-subject), port of maze/game/study.py: 6 trials = 3 routes x 2 views in random order.
+// Study flow (within-subject): 6 trials = 3 routes x 2 views in random order.
 // Every trial: free exploration (learning), then the pointing test. Data: path, pointing and meta CSVs,
 // uploaded after every trial.
 import {

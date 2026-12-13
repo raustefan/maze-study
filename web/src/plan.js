@@ -1,4 +1,4 @@
-// Trial order and test plan, exactly as maze/game/study.py draws them (same participant ID -> same session).
+// Trial order and test plan, drawn from the participant's random generator (same ID -> same session).
 import { MODES, NO_ROUTE_TWICE_IN_A_ROW, TEST_POINTS, TEST_RANDOM_ORDER } from './config.js';
 import { checkLayout, checkRoutes, Maze } from './maze.js';
 
@@ -13,7 +13,7 @@ export function loadRoutes(data) {
     const maze = new Maze(data.routes[n].grid);
     const points = new Map(data.routes[n].points.map((p) => [p.number, p]));
     const missing = maze.testPoints().filter(([number]) => !points.has(number));
-    if (missing.length) throw new Error(`routes.json is out of date (route ${n}): run python web/tools/export_routes.py`);
+    if (missing.length) throw new Error(`routes.json is out of date (route ${n}): run node tools/build-routes.mjs`);
     routes.set(n, { maze, points });
   }
   return routes;
