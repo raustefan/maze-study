@@ -52,18 +52,6 @@ python web/tools/plot_results.py navigation-data/results     # newest complete s
 `Enter` starts the test early · `Esc` pauses. With `#debug` in the URL, `F9` skips the learning phase or a
 question.
 
-## Setup
-
-Environment variables in Vercel (Production). Redeploy after changing them.
-
-| Name | Value |
-|---|---|
-| `GITHUB_TOKEN` | fine-grained token: only `navigation-data`, *Contents: Read and write*. Note its expiry date. |
-| `GITHUB_REPO` | `sofiyapamaranova/navigation-data` |
-| `STUDY_CODE` | the code participants enter. It only filters casual traffic. |
-
-The upload function accepts only well-formed CSVs: the right header, IDs `P00`–`P999` or `pilot…`, every row from
-that participant, at most 2 MB.
 
 ## Development
 
