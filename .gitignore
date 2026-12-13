@@ -2,3 +2,5 @@
 __pycache__/
 maze/results/
 .idea/
+.vercel
+.env*.local

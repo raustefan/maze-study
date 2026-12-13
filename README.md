@@ -5,6 +5,7 @@ First-person environments in [Panda3D](https://www.panda3d.org) for a navigation
 | Folder | What it is |
 |--------|------------|
 | [`maze/`](maze) | **Current version.** A small closed maze (no entrance, no exit) with 7 landmarks in 3 slightly different versions (routes). Within-subject design: every participant plays every route in first-person and in bird's-eye view, 6 trials in random order. |
+| [`web/`](web) | **Browser version** of `maze/` for online sessions (three.js on Vercel, data saved to a private GitHub repo). Same trial order, questions and data files as the desktop version. See [`web/README.md`](web/README.md). |
 | [`test/`](test) | The first test run: an open meadow with four landmarks. Kept for reference. |
 
 ## Run it locally
@@ -213,6 +214,7 @@ maze/              current version (same structure in test/)
     graphics.py    sky, lighting, texture loading, model helpers
     ui.py          help text, crosshair, bird's-eye view circle, progress circle, pause menu
   tests/
+web/               browser version for online sessions (see web/README.md)
 test/              first test run (meadow with landmarks)
 assets/textures/   CC0 textures from Poly Haven (shared by both, see LICENSE.md)
 ```

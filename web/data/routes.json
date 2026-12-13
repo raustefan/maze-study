@@ -1,0 +1,261 @@
+{
+ "routes": {
+  "1": {
+   "grid": [
+    "#############",
+    "#T#..3....#O#",
+    "#.#...###.#.#",
+    "#.#...#B#...#",
+    "#.#...#.#.F.#",
+    "#.#..S#.#.2.#",
+    "#.#...#.###.#",
+    "#.P...#.4...#",
+    "#######.....#",
+    "#..1........#",
+    "#..M....#####",
+    "#.........5L#",
+    "#############"
+   ],
+   "points": [
+    {
+     "number": 1,
+     "near": [
+      "lamp",
+      "planter",
+      "statue"
+     ],
+     "targets": [
+      "fountain",
+      "obelisk",
+      "bench"
+     ]
+    },
+    {
+     "number": 2,
+     "near": [
+      "bench",
+      "fountain",
+      "obelisk",
+      "statue"
+     ],
+     "targets": [
+      "lamp",
+      "tree",
+      "planter"
+     ]
+    },
+    {
+     "number": 3,
+     "near": [
+      "bench",
+      "fountain",
+      "planter",
+      "tree"
+     ],
+     "targets": [
+      "lamp",
+      "statue",
+      "obelisk"
+     ]
+    },
+    {
+     "number": 4,
+     "near": [
+      "bench",
+      "fountain",
+      "obelisk",
+      "statue"
+     ],
+     "targets": [
+      "lamp",
+      "planter",
+      "tree"
+     ]
+    },
+    {
+     "number": 5,
+     "near": [
+      "lamp",
+      "statue"
+     ],
+     "targets": [
+      "tree",
+      "obelisk",
+      "planter"
+     ]
+    }
+   ]
+  },
+  "2": {
+   "grid": [
+    "#############",
+    "#T#..3....#O#",
+    "#.#...###.#.#",
+    "#.#...#B#...#",
+    "#.#...#.#.F.#",
+    "#....S#.#.2.#",
+    "#.....#.###.#",
+    "#.P...#.4...#",
+    "#####.#.....#",
+    "#..1..#.....#",
+    "#..M..#######",
+    "#.........5L#",
+    "#############"
+   ],
+   "points": [
+    {
+     "number": 1,
+     "near": [
+      "lamp",
+      "planter",
+      "statue",
+      "tree"
+     ],
+     "targets": [
+      "bench",
+      "obelisk",
+      "fountain"
+     ]
+    },
+    {
+     "number": 2,
+     "near": [
+      "bench",
+      "fountain",
+      "obelisk"
+     ],
+     "targets": [
+      "lamp",
+      "tree",
+      "statue"
+     ]
+    },
+    {
+     "number": 3,
+     "near": [
+      "bench",
+      "fountain",
+      "planter",
+      "tree"
+     ],
+     "targets": [
+      "lamp",
+      "statue",
+      "obelisk"
+     ]
+    },
+    {
+     "number": 4,
+     "near": [
+      "bench",
+      "fountain",
+      "obelisk"
+     ],
+     "targets": [
+      "planter",
+      "tree",
+      "lamp"
+     ]
+    },
+    {
+     "number": 5,
+     "near": [
+      "lamp",
+      "statue"
+     ],
+     "targets": [
+      "tree",
+      "obelisk",
+      "planter"
+     ]
+    }
+   ]
+  },
+  "3": {
+   "grid": [
+    "#############",
+    "#T#..3....#O#",
+    "#.#...###.#.#",
+    "#.#...#B#...#",
+    "#.#...#.#.F.#",
+    "#.#..S#.#.2.#",
+    "#.#####.#...#",
+    "#.P.....4...#",
+    "#######.....#",
+    "#..1........#",
+    "#..M....#####",
+    "#.........5L#",
+    "#############"
+   ],
+   "points": [
+    {
+     "number": 1,
+     "near": [
+      "fountain",
+      "lamp",
+      "planter",
+      "statue"
+     ],
+     "targets": [
+      "bench",
+      "tree",
+      "obelisk"
+     ]
+    },
+    {
+     "number": 2,
+     "near": [
+      "bench",
+      "fountain",
+      "obelisk",
+      "planter",
+      "statue"
+     ],
+     "targets": [
+      "lamp",
+      "tree"
+     ]
+    },
+    {
+     "number": 3,
+     "near": [
+      "bench",
+      "fountain",
+      "tree"
+     ],
+     "targets": [
+      "obelisk",
+      "planter",
+      "lamp"
+     ]
+    },
+    {
+     "number": 4,
+     "near": [
+      "bench",
+      "fountain",
+      "obelisk",
+      "planter",
+      "statue"
+     ],
+     "targets": [
+      "lamp",
+      "tree"
+     ]
+    },
+    {
+     "number": 5,
+     "near": [
+      "lamp",
+      "statue"
+     ],
+     "targets": [
+      "tree",
+      "obelisk",
+      "planter"
+     ]
+    }
+   ]
+  }
+ }
+}
