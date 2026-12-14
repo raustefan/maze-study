@@ -49,7 +49,7 @@ nothing is uploaded.
   place, in the first-person view. The participant gets feedback on each answer; nothing is saved.
 - **Order:** shuffled per participant (seed = participant ID, so the same ID gives the same order), never the same
   route twice in a row.
-- **Learning:** a ring fills as the participant explores. Once it is full, they have 5 more minutes (or press
+- **Learning:** a ring fills as the participant explores (full at 90 % of the maze seen, so a few dead-end corners can be skipped). Once it is full, they have 5 more minutes (or press
   Enter to start the test).
 - **Test:** at test points 1, 3 and 5 they can only turn, not walk. They turn towards 3 landmarks they can't see
   from there (shown as pictures) and click.

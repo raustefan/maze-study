@@ -23,7 +23,8 @@ export const BIRD_CAMERA_HEIGHT = 20.0;
 export const NO_ROUTE_TWICE_IN_A_ROW = true;
 export const TEST_POINTS = [1, 3, 5];  // null = all of them
 export const TARGETS_PER_POINT = 3;
-export const LEARNING_REQUIRED = 1.0;
+export const LEARNING_REQUIRED = 0.9;     // share of the maze to see before the ring is full (0.9: 33 of 36 cells; dead-end
+                                       // corners may stay unvisited)
 export const EXTRA_LEARNING_TIME = 300.0; // s
 export const EXPLORE_DISTANCE = 6.0;   // m
 export const SKIP_KEY = 'F9';          // experimenter (only with #debug in the URL): skip learning / a question.
