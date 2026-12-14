@@ -112,11 +112,11 @@ export const CONSENT = {
       { p: 'We want to understand how the way people learn a place, from a bird\'s-eye map or by moving through it in '
         + 'first person, affects how well they can later point toward a hidden landmark after being placed at an '
         + 'unfamiliar spot. We also examine how confident people feel about their answers.' },
-      { p: 'The study uses a custom 3D environment that contains landmarks but no sky, sun or horizon cues. Your '
+      { p: 'The study uses a custom 3D environment that contains landmarks but no environmental cues. Your '
         + 'results will be compared with those of other participants as a group. They are not an evaluation of you, '
         + 'and there are no right or wrong ways to perform.' },
       { h: '3. What participation involves' },
-      { p: 'You will take part in one session of about 30 minutes, with the following steps:' },
+      { p: 'You will take part in one session of about 60 minutes, with the following steps:' },
       { ol: ['Consent and instructions.', 'Questionnaire.', 'Practice trial.', 'Experimental trials.', 'End of session.'] },
       { p: 'We do not make audio or video recordings.' },
       { h: '4. Risks and discomforts' },
@@ -175,11 +175,11 @@ export const CONSENT = {
         + 'oder indem man sich in der Ich-Perspektive durch ihn bewegt –, beeinflusst, wie gut man später auf einen '
         + 'verdeckten Orientierungspunkt zeigen kann, nachdem man an eine unbekannte Stelle versetzt wurde. Außerdem '
         + 'untersuchen wir, wie sicher sich Menschen bei ihren Antworten fühlen.' },
-      { p: 'Die Studie nutzt eine eigens erstellte 3D-Umgebung mit Orientierungspunkten, aber ohne Hinweise durch '
-        + 'Himmel, Sonne oder Horizont. Ihre Ergebnisse werden als Gruppe mit denen anderer Teilnehmender verglichen. '
+      { p: 'Die Studie nutzt eine eigens erstellte 3D-Umgebung mit Orientierungspunkten, aber ohne Umgebungshinweise. '
+        + 'Ihre Ergebnisse werden als Gruppe mit denen anderer Teilnehmender verglichen. '
         + 'Sie sind keine Bewertung Ihrer Person, und es gibt kein richtiges oder falsches Vorgehen.' },
       { h: '3. Ablauf der Teilnahme' },
-      { p: 'Sie nehmen an einer Sitzung von etwa 30 Minuten mit den folgenden Schritten teil:' },
+      { p: 'Sie nehmen an einer Sitzung von etwa 60 Minuten mit den folgenden Schritten teil:' },
       { ol: ['Einverständnis und Anleitung.', 'Fragebogen.', 'Übungsdurchgang.', 'Experimentelle Durchgänge.',
         'Ende der Sitzung.'] },
       { p: 'Wir machen keine Audio- oder Videoaufnahmen.' },

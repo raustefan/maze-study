@@ -76,3 +76,17 @@ test('uploads a PDF once, and names it .pdf', async () => {
   assert.ok(up.complete);
   assert.equal(up.fileName('consent'), 'MU29NA_20270114-103012_consent.pdf');
 });
+
+test('withdraw: deletes after an upload already on its way, skips queued ones and all later ones', async () => {
+  const pointing = new CsvLog(['participant']);
+  const s = server(200, 200, 200);
+  const up = new Uploader({ studyCode: 'c', participant: 'MU29NA', session: 's', files: { pointing },
+    fetchImpl: s.fetchImpl, delay: () => 0 });
+  const first = up.uploadAll();
+  await first; // on its way (here: already done)
+  pointing.write('MU29NA');
+  up.uploadAll(); // queued, not started
+  assert.equal(await up.withdraw(), true);
+  assert.equal(await up.uploadAll(), false);
+  assert.deepEqual(s.bodies.map((b) => b.kind), ['pointing', 'withdraw']);
+});

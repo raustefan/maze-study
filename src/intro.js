@@ -21,6 +21,17 @@ function page(...nodes) {
   window.scrollTo(0, 0);
 }
 
+/** Withdrawal before the maze: asks once, deletes everything uploaded so far, ends the session. */
+async function withdrawNow(recorder) {
+  if (!window.confirm(t('withdrawConfirm'))) return;
+  page(el('h1', { textContent: t('withdrawnTitle') }), el('p', { textContent: t('deleting') }));
+  const ok = await recorder.withdraw();
+  page(el('h1', { textContent: t('withdrawnTitle') }),
+    el('p', { className: 'pre', textContent: ok ? t('deleted') : t('deleteFailed', t('contact'), recorder.participant) }));
+}
+
+const withdrawButton = (recorder) => button(t('withdraw'), () => withdrawNow(recorder), 'secondary');
+
 /** A page with one line of text (loading, errors). */
 export function message(text) {
   page(el('p', { className: 'pre', textContent: text }));
@@ -241,12 +252,13 @@ async function consent(recorder) {
       el('div', { className: 'buttons' },
         button(t('consentCopy'), () => download(recorder.uploader.fileName('consent'), signed.blob), 'secondary'),
         button(t('continue'), resolve)),
+      el('div', { className: 'buttons withdraw' }, withdrawButton(recorder)),
     );
   });
   return undefined;
 }
 
-function demographics() {
+function demographics(recorder) {
   return new Promise((resolve) => {
     const age = el('input', { type: 'number', min: 18, max: 120, step: 1, className: 'short' });
     const gender = choice(GENDERS.map((g) => [g, t('genders')[g]]));
@@ -269,11 +281,12 @@ function demographics() {
         if (!skipOk([answers.age, answers.gender, answers.profession].filter((v) => v == null || v === '').length)) return;
         resolve(answers);
       }),
+      el('div', { className: 'buttons withdraw' }, withdrawButton(recorder)),
     );
   });
 }
 
-function sbsod() {
+function sbsod(recorder) {
   return new Promise((resolve) => {
     const items = SBSOD_ITEMS[language()].map((text, i) => {
       const id = `sbsod-${i + 1}`;
@@ -292,12 +305,13 @@ function sbsod() {
         if (!skipOk(answers.filter((a) => a === null).length)) return;
         resolve(answers);
       }),
+      el('div', { className: 'buttons withdraw' }, withdrawButton(recorder)),
     );
   });
 }
 
 /** Debrief form after a trial, inside the game's full screen. Calls done(answers) on submit. */
-export function debriefForm(texts, done) {
+export function debriefForm(texts, done, onWithdraw) {
   const diff = () => choice(t('difficulty').map((label, i) => [i + 1, label]), { inline: true });
   const layout = diff();
   const pointing = diff();
@@ -327,6 +341,9 @@ export function debriefForm(texts, done) {
       if (!skipOk(missing)) return;
       done(answers);
     }),
+    el('div', { className: 'buttons withdraw' }, button(t('withdraw'), () => {
+      if (window.confirm(t('withdrawConfirm'))) onWithdraw();
+    }, 'secondary')),
   );
   return form;
 }
@@ -339,8 +356,8 @@ export async function runIntro({ studyCode, checkCode, recorderFor }) {
   const { participant, studyCode: code } = await participantPage({ studyCode, checkCode });
   const recorder = recorderFor(participant, code);
   await consent(recorder);
-  const demo = await demographics();
-  const answers = await sbsod();
+  const demo = await demographics(recorder);
+  const answers = await sbsod(recorder);
   const score = sbsodScore(answers);
   recorder.logs.questionnaire.write(participant, recorder.session, language(), demo.age === null ? '' : int(demo.age),
     demo.gender ?? '', demo.profession, ...answers.map((a) => (a === null ? '' : int(a))),

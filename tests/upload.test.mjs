@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { HEADERS, handleUpload, MAX_CSV_BYTES, MAX_PDF_BYTES } from '../api/upload.js';
+import { HEADERS, handleUpload, MAX_CSV_BYTES, MAX_PDF_BYTES, sessionPaths } from '../api/upload.js';
 
 const env = { GITHUB_TOKEN: 'secret-token', GITHUB_REPO: 'someone/navigation-data', STUDY_CODE: 'maze2027' };
 const good = () => ({
@@ -142,4 +142,27 @@ ${row}
       env, gh.fetchImpl);
     assert.equal(status, 200, kind);
   }
+});
+
+test('withdraw: deletes every file of the session that exists, nothing else', async () => {
+  const answers = [];
+  for (const path of sessionPaths('MU29NA', '20270114-103012')) {
+    answers.push(path.endsWith('_path.csv') || path.endsWith('_consent.pdf') ? [200, { sha: path }] : [404, {}]);
+    if (answers.at(-1)[0] === 200) answers.push([200, {}]);
+  }
+  const gh = fakeGithub(...answers);
+  const [status, json] = await handleUpload('POST', { studyCode: 'maze2027', participant: 'MU29NA',
+    session: '20270114-103012', kind: 'withdraw' }, env, gh.fetchImpl);
+  assert.equal(status, 200);
+  assert.deepEqual(json.deleted, ['results/MU29NA_20270114-103012_path.csv', 'consent/MU29NA_20270114-103012_consent.pdf']);
+  const deletes = gh.calls.filter((c) => c.method === 'DELETE');
+  assert.deepEqual(deletes.map((c) => c.body.sha), json.deleted);
+  assert.ok(gh.calls.every((c) => c.url.includes('MU29NA_20270114-103012')));
+});
+
+test('withdraw: a failed delete -> 502', async () => {
+  const gh = fakeGithub([200, { sha: 'a' }], [500, {}]);
+  const [status] = await handleUpload('POST', { studyCode: 'maze2027', participant: 'MU29NA', session: '20270114-103012',
+    kind: 'withdraw' }, env, gh.fetchImpl);
+  assert.equal(status, 502);
 });

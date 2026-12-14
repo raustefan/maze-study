@@ -4,6 +4,7 @@
 //   kind "pointing" | "path" | "meta" | "questionnaire" | "debrief"
 //                    -> results/{participant}_{session}_{kind}.csv (created or replaced)
 //   kind "consent"   -> consent/{participant}_{session}_consent.pdf; pdf: the file, base64
+//   kind "withdraw"  -> deletes every file of this participant and session (consent form included)
 //   kind "check"     -> only checks the study code (start screen), no csv
 //
 // Environment variables (Vercel project settings):
@@ -47,6 +48,7 @@ export function validate(body, env) {
   if (kind === 'check') return null;
   if (typeof participant !== 'string' || !PARTICIPANT.test(participant)) return [400, 'bad participant ID'];
   if (typeof session !== 'string' || !SESSION.test(session)) return [400, 'bad session'];
+  if (kind === 'withdraw') return null;
   if (kind === 'consent') {
     if (typeof pdf !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(pdf)) return [400, 'pdf missing'];
     if (pdf.length * 0.75 > MAX_PDF_BYTES) return [413, 'pdf too large'];
@@ -108,6 +110,38 @@ export async function save(body, env, fetchImpl = fetch) {
   return [502, { ok: false, error: 'storage unavailable' }];
 }
 
+/** Paths of every file one session can have. */
+export function sessionPaths(participant, session) {
+  return [...Object.keys(HEADERS).map((kind) => `results/${participant}_${session}_${kind}.csv`),
+    `consent/${participant}_${session}_consent.pdf`];
+}
+
+/** Withdrawal: deletes all files of the session. Returns [status, json]. */
+export async function remove(body, env, fetchImpl = fetch) {
+  const { participant, session } = body;
+  const deleted = [];
+  for (const path of sessionPaths(participant, session)) {
+    const existing = await github(fetchImpl, env, 'GET', path);
+    if (existing.status === 404) continue;
+    if (existing.status !== 200) {
+      console.error(`GitHub GET ${path}: ${existing.status}`);
+      return [502, { ok: false, error: 'storage unavailable' }];
+    }
+    const { sha } = await existing.json();
+    const del = await github(fetchImpl, env, 'DELETE', path, {
+      message: `${participant} ${session} withdrawn`,
+      sha,
+      ...(env.GITHUB_BRANCH ? { branch: env.GITHUB_BRANCH } : {}),
+    });
+    if (del.status !== 200) {
+      console.error(`GitHub DELETE ${path}: ${del.status}`);
+      return [502, { ok: false, error: 'storage unavailable' }];
+    }
+    deleted.push(path);
+  }
+  return [200, { ok: true, deleted }];
+}
+
 export async function handleUpload(method, rawBody, env, fetchImpl = fetch) {
   if (method !== 'POST') return [405, { ok: false, error: 'POST only' }];
   if (!env.GITHUB_TOKEN || !env.GITHUB_REPO || !env.STUDY_CODE) {
@@ -126,7 +160,7 @@ export async function handleUpload(method, rawBody, env, fetchImpl = fetch) {
   if (problem) return [problem[0], { ok: false, error: problem[1] }];
   if (body.kind === 'check') return [200, { ok: true }];
   try {
-    return await save(body, env, fetchImpl);
+    return await (body.kind === 'withdraw' ? remove : save)(body, env, fetchImpl);
   } catch (error) {
     console.error('upload failed:', error?.message);
     return [502, { ok: false, error: 'storage unavailable' }];

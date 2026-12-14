@@ -33,7 +33,11 @@ function recorderFor(participant, studyCode, test = false) {
     questionnaire: new CsvLog(QUESTIONNAIRE_COLUMNS), debrief: new CsvLog(DEBRIEF_COLUMNS),
   };
   const uploader = new Uploader({ studyCode, participant, session, files: logs });
-  return { participant, session, logs, uploader, upload: () => (test ? Promise.resolve(true) : uploader.uploadAll()) };
+  return {
+    participant, session, logs, uploader,
+    upload: () => (test ? Promise.resolve(true) : uploader.uploadAll()),
+    withdraw: () => (test ? Promise.resolve(true) : uploader.withdraw()),
+  };
 }
 
 async function launch(recorder, test) {
@@ -199,11 +203,22 @@ async function start({ recorder, test = false }) {
     await lock();
     if (locked()) setPaused(false);
   });
-  document.getElementById('quit').addEventListener('click', () => {
-    if (!confirm(test ? t('quitConfirmTest') : t('quitConfirm'))) return;
-    setPaused(false);
-    study.finish(true);
-  });
+  // Quit: keep the data so far, or withdraw (everything is deleted, consent form included).
+  const quitChoice = document.getElementById('quit-choice');
+  const pauseButtons = [document.getElementById('continue'), document.getElementById('quit')];
+  const showQuitChoice = (show) => {
+    ui.show(quitChoice, show);
+    pauseButtons.forEach((b) => ui.show(b, !show));
+  };
+  document.getElementById('quit').addEventListener('click', () => showQuitChoice(true));
+  document.getElementById('quit-back').addEventListener('click', () => showQuitChoice(false));
+  for (const [id, withdraw] of [['quit-keep', false], ['quit-withdraw', true]]) {
+    document.getElementById(id).addEventListener('click', () => {
+      showQuitChoice(false);
+      setPaused(false);
+      study.finish(true, withdraw);
+    });
+  }
 
   document.addEventListener('mousemove', (e) => {
     if (!locked() || app.paused) return;
@@ -258,6 +273,10 @@ async function start({ recorder, test = false }) {
   document.querySelector('#pause h2').textContent = t('paused');
   document.getElementById('continue').textContent = t('resume');
   document.getElementById('quit').textContent = t('quit');
+  document.getElementById('quit-text').textContent = t('quitText');
+  document.getElementById('quit-keep').textContent = t('quitKeep');
+  document.getElementById('quit-withdraw').textContent = t('quitWithdraw');
+  document.getElementById('quit-back').textContent = t('back');
   relock.textContent = t('relock');
   app.setTrial(FIRST_PERSON, routes.keys().next().value);
   study = new Study(app, { recorder, rng, debug, test });

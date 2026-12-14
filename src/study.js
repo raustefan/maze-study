@@ -323,6 +323,10 @@ export class Study {
       this.form = false;
       this.ui.screen.classList.remove('form-screen');
       this.nextTrial();
+    }, () => {
+      this.form = false;
+      this.ui.screen.classList.remove('form-screen');
+      this.finish(true, true);
     });
     this.ui.showScreen(t('debriefTitle', this.trialIndex + 1, this.trials.length), { extra: [form] });
     this.ui.screen.classList.add('form-screen');
@@ -341,8 +345,10 @@ export class Study {
     if (!this.test) this.uploader.uploadAll();
   }
 
-  finish(quit = false) {
+  /** withdraw: the participant withdraws, all their data is deleted. */
+  finish(quit = false, withdraw = false) {
     if (this.phase === 'done') return;
+    if (withdraw) return this.withdraw();
     if (quit && this.trialIndex >= 0 && this.trialIndex < this.trials.length) this.endTrial(); // meta row of the unfinished trial
     this.phase = 'done';
     this.player.setPointing(false);
@@ -357,6 +363,22 @@ export class Study {
     this.screenAction = null; // the screen stays
     this.app.onDone();
     if (!this.test) this.saveFinal(state);
+  }
+
+  async withdraw() {
+    this.phase = 'done';
+    this.player.setPointing(false);
+    this.ui.setHelp('');
+    this.ui.show(this.ui.progressBox, false);
+    this.ui.show(this.ui.status, false);
+    const state = el('p', { textContent: this.test ? t('testDeleted') : t('deleting') });
+    this.showScreen(t('withdrawnTitle'), () => {}, { extra: [state] });
+    this.screenAction = null;
+    this.app.onDone();
+    if (this.test) return;
+    const ok = await this.uploader.withdraw();
+    state.className = ok ? 'ok' : 'error';
+    state.textContent = ok ? t('deleted') : t('deleteFailed', t('contact'), this.participant);
   }
 
   async saveFinal(state) {

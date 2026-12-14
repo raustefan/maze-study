@@ -58,6 +58,7 @@ export class Uploader {
   constructor({ studyCode, participant, session, files, fetchImpl = (...a) => fetch(...a), delay = (n) => 1000 * 2 ** n }) {
     Object.assign(this, { studyCode, participant, session, files, fetchImpl, delay });
     this.pdfs = {};
+    this.withdrawn = false; // after a withdrawal nothing is uploaded any more
     this.chain = Promise.resolve();
     this.saved = {};  // kind -> number of lines last saved
     this.failed = false;
@@ -68,8 +69,10 @@ export class Uploader {
     const snapshot = Object.entries(this.files).map(([kind, log]) => [kind, { csv: log.text() }, log.lines.length]);
     for (const [kind, pdf] of Object.entries(this.pdfs)) snapshot.push([kind, { pdf }, 1]);
     const run = this.chain.then(async () => {
+      if (this.withdrawn) return false;
       let ok = true;
       for (const [kind, payload, lines] of snapshot) {
+        if (this.withdrawn) return false; // withdrawn while this run was going on
         if (this.saved[kind] === lines) continue; // nothing new since the last upload
         if (await this.send(kind, payload)) this.saved[kind] = Math.max(this.saved[kind] ?? 0, lines);
         else ok = false;
@@ -81,7 +84,16 @@ export class Uploader {
     return run;
   }
 
-  /** payload: {csv} or {pdf: base64}. */
+  /** Withdrawal: after the uploads already on their way, deletes every file of the session on the server.
+   * Resolves true if that worked. */
+  withdraw() {
+    this.withdrawn = true;
+    const run = this.chain.then(() => this.send('withdraw', {}));
+    this.chain = run.catch(() => false);
+    return run;
+  }
+
+  /** payload: {csv} or {pdf: base64} or nothing. */
   async send(kind, payload) {
     const body = JSON.stringify({ studyCode: this.studyCode, participant: this.participant, session: this.session, kind,
       ...payload });

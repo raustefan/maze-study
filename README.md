@@ -31,6 +31,11 @@ English or German, chosen on the first page; everything after it is in that lang
    questions.
 7. Thank-you screen: they can close the website.
 
+**Withdrawal:** after signing, a *Withdraw from the study* button sits under the questionnaires and the debrief
+questions, and *Quit the study* in the pause menu (between trials) asks whether to keep the data or withdraw.
+Withdrawing deletes every file of that session in the data repo, the consent PDF included
+(`kind: "withdraw"` in `api/upload.js`); if that fails, the participant is asked to e-mail their code.
+
 **Test mode** (button in the top right corner before the start): straight into the maze in the chosen language,
 nothing is uploaded.
 
