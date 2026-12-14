@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { HEADERS, handleUpload, MAX_CSV_BYTES } from '../api/upload.js';
+import { HEADERS, handleUpload, MAX_CSV_BYTES, MAX_PDF_BYTES } from '../api/upload.js';
 
 const env = { GITHUB_TOKEN: 'secret-token', GITHUB_REPO: 'someone/navigation-data', STUDY_CODE: 'maze2027' };
 const good = () => ({
@@ -108,4 +108,38 @@ test('oversized csv -> 413', async () => {
 test('GET only -> 405; not configured -> 500', async () => {
   assert.equal((await handleUpload('GET', undefined, env, noFetch))[0], 405);
   assert.equal((await handleUpload('POST', good(), { ...env, GITHUB_TOKEN: '' }, noFetch))[0], 500);
+});
+
+test('consent PDF goes to consent/, as it is', async () => {
+  const pdf = Buffer.from('%PDF-1.3 hello').toString('base64');
+  const gh = fakeGithub([404, {}], [201, {}]);
+  const [status, json] = await handleUpload('POST', { ...good(), participant: 'MU29NA', kind: 'consent', csv: undefined, pdf },
+    env, gh.fetchImpl);
+  assert.equal(status, 200);
+  assert.equal(json.path, 'consent/MU29NA_20270114-103012_consent.pdf');
+  assert.equal(gh.calls[1].body.content, pdf);
+});
+
+test('consent: not a PDF -> 400, too large -> 413', async () => {
+  for (const pdf of [undefined, 42, 'not base64!', Buffer.from('hello').toString('base64')]) {
+    const [status] = await handleUpload('POST', { ...good(), kind: 'consent', pdf }, env, noFetch);
+    assert.equal(status, 400, String(pdf));
+  }
+  const big = Buffer.concat([Buffer.from('%PDF-'), Buffer.alloc(MAX_PDF_BYTES + 10)]).toString('base64');
+  assert.equal((await handleUpload('POST', { ...good(), kind: 'consent', pdf: big }, env, noFetch))[0], 413);
+});
+
+test('questionnaire and debrief CSVs are accepted, quoted free text included', async () => {
+  const rows = {
+    questionnaire: `MU29NA,20270114-103012,de,24,female,"Studentin, Psychologie",${'4,'.repeat(15)}15,4.000`,
+    debrief: 'MU29NA,20270114-103012,1,bird,2,3,4,5,"I counted turns, mostly",',
+  };
+  for (const [kind, row] of Object.entries(rows)) {
+    const gh = fakeGithub([404, {}], [201, {}]);
+    const [status] = await handleUpload('POST', { ...good(), participant: 'MU29NA', kind, csv: `${HEADERS[kind]}
+${row}
+` },
+      env, gh.fetchImpl);
+    assert.equal(status, 200, kind);
+  }
 });

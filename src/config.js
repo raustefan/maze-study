@@ -83,5 +83,5 @@ export const VIEW_DISTANCE = 1500;
 // Browser version only
 export const UPLOAD_URL = '/api/upload';
 export const UPLOAD_RETRIES = 3;       // after the first try, with a growing delay
-export const PARTICIPANT_PATTERN = /^(P\d{2,3}|pilot\d{0,2})$/;  // same rule as api/upload.js
-export const CONTACT = 'the experimenter'; // shown when the upload fails: who to send the files to
+// Self-made code MU29NA (see intro.js); P07 and pilot IDs from earlier still work. Same rule as api/upload.js.
+export const PARTICIPANT_PATTERN = /^([A-Z]{2}(0[1-9]|[12]\d|3[01])[A-Z]{2}|P\d{2,3}|pilot\d{0,2})$/;

@@ -97,20 +97,58 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 button.secondary { background: #34343e; }
 button:disabled { opacity: 0.5; cursor: wait; }
 
-#start {
-  position: fixed; inset: 0; margin: auto; width: min(460px, calc(100vw - 32px)); height: fit-content;
-  max-height: calc(100vh - 32px); overflow-y: auto;
-  display: flex; flex-direction: column; gap: 14px; padding: 28px; background: var(--panel); border-radius: 12px;
-  user-select: text;
+#intro {
+  position: fixed; inset: 0; overflow-y: auto; padding: 32px 16px 48px; user-select: text;
+  display: flex; flex-direction: column; align-items: stretch; gap: 16px;
+  width: min(760px, 100%); margin: 0 auto;
 }
-#start h1 { margin: 0; font-size: 26px; }
-#start p { margin: 0; color: var(--muted); }
-#start label { display: flex; flex-direction: column; gap: 4px; }
-#start input {
+#intro h1 { margin: 24px 0 0; font-size: 26px; }
+#intro h2 { margin: 18px 0 0; font-size: 19px; }
+#intro p { margin: 0; color: var(--muted); }
+#intro p.pre, .pre { white-space: pre-line; }
+#intro > button, #intro .buttons button { align-self: flex-start; }
+.buttons { display: flex; flex-wrap: wrap; gap: 12px; }
+.error { color: var(--error) !important; min-height: 1.4em; margin: 0; }
+.ok { color: var(--ok) !important; }
+.hint { color: var(--muted); font-size: 14px; }
+input, textarea {
   font: inherit; color: var(--ink); background: #0f0f14; border: 1px solid #44444f; border-radius: 6px; padding: 8px 10px;
 }
-#start-error { color: var(--error) !important; min-height: 1.4em; }
-#test-mode { position: fixed; top: 16px; right: 16px; z-index: 5; font-size: 14px; padding: 6px 12px; }
+textarea { width: 100%; resize: vertical; }
+input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+input.short { width: 8em; }
+
+.question { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; background: var(--panel); border-radius: 10px; }
+#intro .question-text, .question-text { color: var(--ink); margin: 0; }
+.choice { display: flex; flex-direction: column; gap: 6px; }
+.choice.inline { flex-direction: row; flex-wrap: wrap; gap: 8px 18px; }
+.choice label, .check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.choice input, .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); flex: none; }
+.check { align-items: flex-start; }
+.check input { margin-top: 3px; }
+.scale-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.scale-row .anchor { color: var(--muted); font-size: 14px; }
+.choice.scale { gap: 4px; }
+.choice.scale label { flex-direction: column; gap: 2px; min-width: 32px; font-size: 14px; }
+
+.code-field { display: flex; flex-direction: column; gap: 4px; }
+.code-field .example { color: var(--muted); font-size: 14px; }
+.code-field input.code-part { width: 5em; text-transform: uppercase; letter-spacing: 0.1em; }
+#intro .code-line { color: var(--ink); font-size: 18px; }
+.code-result { font-size: 24px; letter-spacing: 0.12em; color: var(--prompt); }
+
+.consent { display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; background: var(--panel); border-radius: 10px; }
+.consent table { border-collapse: collapse; width: 100%; }
+.consent th, .consent td { border: 1px solid #44444f; padding: 6px 10px; text-align: left; vertical-align: top; }
+.consent th { width: 32%; font-weight: 600; }
+.consent ol, .consent ul { margin: 0; padding-left: 24px; color: var(--muted); }
+
+/* Debrief inside the game's full screen: a form, not "click anywhere" */
+#screen.form-screen { cursor: auto; place-items: start center; }
+#screen.form-screen .screen-body { text-align: left; font-size: 17px; width: min(760px, 100%); }
+#screen-extra .form { display: flex; flex-direction: column; gap: 14px; align-items: stretch; width: 100%; }
+#screen-extra .form > button { align-self: flex-start; }
+#test-mode { position: fixed; top: 16px; right: 16px; z-index: 5; font-size: 14px; padding: 6px 12px; min-width: 0; }
 #test-badge {
   position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 20; padding: 4px 10px; border-radius: 6px; font-size: 13px;
   background: rgba(0, 0, 0, 0.6); color: var(--prompt); pointer-events: none;

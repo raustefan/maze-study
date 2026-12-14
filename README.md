@@ -4,7 +4,8 @@ A browser-based navigation study (three.js on Vercel). Participants explore a sm
 then point towards landmarks they can't see. 3 routes × 2 views (first person, bird's-eye) = 6 trials in random
 order.
 
-- **Study:** https://maze-study-rho.vercel.app. Send each participant `…/?code=<STUDY_CODE>&participant=P07`.
+- **Study:** https://maze-study-rho.vercel.app. Send each participant `…/?code=<STUDY_CODE>` (without it, they
+  type the study code on the participant-code page).
 - **Data:** saved after every trial to the private repo
   [sofiyapamaranova/navigation-data](https://github.com/sofiyapamaranova/navigation-data) (`results/`).
 - **Deploys:** every push to `main` (Vercel project `maze-study`, root directory: the repository root).
@@ -12,6 +13,26 @@ order.
 ```
 browser (static site) ──POST CSV──▶ /api/upload (Vercel function, holds the token) ──GitHub API──▶ navigation-data/results
 ```
+
+## Session flow
+
+English or German, chosen on the first page; everything after it is in that language (texts in
+[`src/i18n.js`](src/i18n.js) and [`src/questionnaire.js`](src/questionnaire.js)).
+
+1. **Requirements:** 18 or older, laptop/desktop, mouse. Under 18 or no computer ends here with an apology; without
+   a mouse they are asked to connect one (or the study ends).
+2. **Preparation:** quiet room, about 1 hour, no interruptions.
+3. **Participant code**, made by the participant: first two letters of the father's last name, day of birth, last
+   two letters of the mother's first name (Georg Müller, 29.07.2002, Anna → `MU29NA`). Umlauts lose their dots.
+4. **Consent:** the informed consent form, two boxes to tick, the full name as signature. Declining ends the
+   session (nothing saved). The signed form is uploaded as a PDF and offered as a download.
+5. **Demographics** (age, gender, profession) and the **SBSOD** (15 items). Questions may be skipped (one warning).
+6. **Practice**, then the instructions for the trials, then the **6 trials**, each followed by the **debrief**
+   questions.
+7. Thank-you screen: they can close the website.
+
+**Test mode** (button in the top right corner before the start): straight into the maze in the chosen language,
+nothing is uploaded.
 
 ## Study design
 
@@ -39,6 +60,12 @@ All values, including the practice maze, are in [`src/config.js`](src/config.js)
 | `<id>_<session>_pointing.csv` | answer | trial, mode, route, point, landmark, `pointed`, `correct`, `error` (−180…180, + = clockwise), `abs_error`, `rt` |
 | `<id>_<session>_path.csv` | 0.1 s | trial, mode, route, time, phase, x, y, heading, explored, event |
 | `<id>_<session>_meta.csv` | trial | frame rate, window/screen size, browser and OS family |
+| `<id>_<session>_questionnaire.csv` | session | language, age, gender, profession, `sbsod_1`…`sbsod_15` as answered (1 = strongly agree … 7 = strongly disagree), `sbsod_answered`, `sbsod_score` |
+| `<id>_<session>_debrief.csv` | trial | `layout_difficulty`, `pointing_difficulty` (1 = very easy … 5 = very hard), `confidence` (1 = least … 7 = most), `strategies`, `comments` |
+| `consent/<id>_<session>_consent.pdf` (repo root) | session | the signed consent form (contains the name) |
+
+`sbsod_score` follows the scoring instructions: items 1, 3, 4, 5, 7, 9 and 14 are reversed (8 − answer), then the
+mean over the answered items: 1 = poor, 7 = good sense of direction. Skipped answers are empty cells.
 
 Directions are compass degrees (0 = north). Positions are metres, maze centre = (0, 0), y = north. If an upload
 fails, the end screen offers the files as downloads.
@@ -60,7 +87,8 @@ question.
 ## Development
 
 ```sh
-python -m http.server 8000     # http://localhost:8000/?participant=pilot&code=x#debug  (plays without uploads)
+python -m http.server 8000     # http://localhost:8000/?code=x#debug  (any study code is accepted offline)
+                               # …/?participant=pilot#debug&autostart skips the intro
 npm test                       # Node 20+
 ```
 
@@ -70,11 +98,11 @@ After editing a floor plan in `layouts/` or a value in `config.js`, run `node to
 | Path | Content |
 |---|---|
 | `index.html`, `style.css` | start screen and overlay |
-| `src/` | `world.js` scene · `player.js` movement · `study.js` flow · `plan.js` trial order · `maze.js` floor plans · `log.js` CSV + upload · `rng.js` seeded random generator |
+| `src/` | `intro.js` pages before the maze · `consent.js` consent PDF · `questionnaire.js` questions, code, SBSOD score · `i18n.js` texts · `world.js` scene · `player.js` movement · `study.js` flow · `plan.js` trial order · `maze.js` floor plans · `log.js` CSV + upload · `rng.js` seeded random generator |
 | `api/upload.js` | Vercel function, no dependencies |
 | `layouts/`, `data/routes.json` | floor plans and the generated questions |
 | `tools/` | `build-routes.mjs`, `plot_results.py` |
 
 ## Credits
 
-Textures: [Poly Haven](https://polyhaven.com), CC0. three.js: MIT.
+Textures: [Poly Haven](https://polyhaven.com), CC0. three.js, jsPDF: MIT.

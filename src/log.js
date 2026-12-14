@@ -8,6 +8,13 @@ export const PATH_COLUMNS = ['participant', 'trial', 'mode', 'route', 'time', 'p
   'explored', 'event'];
 export const META_COLUMNS = ['participant', 'session', 'trial', 'mode', 'route', 'fps_mean', 'fps_low', 'frames',
   'window_w', 'window_h', 'screen_w', 'screen_h', 'pixel_ratio', 'pointer', 'browser', 'os'];
+// SBSOD: sbsod_1..15 as answered (1 = strongly agree … 7 = strongly disagree), sbsod_score = mean after reversing
+// items 1, 3, 4, 5, 7, 9, 14 (1 = poor … 7 = good sense of direction).
+export const QUESTIONNAIRE_COLUMNS = ['participant', 'session', 'language', 'age', 'gender', 'profession',
+  ...Array.from({ length: 15 }, (_, i) => `sbsod_${i + 1}`), 'sbsod_answered', 'sbsod_score'];
+// Debrief after every trial: difficulties 1 = very easy … 5 = very hard, confidence 1 = least … 7 = most.
+export const DEBRIEF_COLUMNS = ['participant', 'session', 'trial', 'mode', 'route', 'layout_difficulty',
+  'pointing_difficulty', 'confidence', 'strategies', 'comments'];
 
 /** An integer column value: written as is (Python ints), all other numbers with 3 decimals (Python floats). */
 export class Int {
@@ -46,9 +53,11 @@ export function sessionStamp(date = new Date()) {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export class Uploader {
-  /** files: {kind: CsvLog}. fetchImpl and delay are replaceable for tests. */
+  /** files: {kind: CsvLog}; pdfs: {kind: base64} (added later, e.g. the consent form).
+   * fetchImpl and delay are replaceable for tests. */
   constructor({ studyCode, participant, session, files, fetchImpl = (...a) => fetch(...a), delay = (n) => 1000 * 2 ** n }) {
     Object.assign(this, { studyCode, participant, session, files, fetchImpl, delay });
+    this.pdfs = {};
     this.chain = Promise.resolve();
     this.saved = {};  // kind -> number of lines last saved
     this.failed = false;
@@ -56,12 +65,13 @@ export class Uploader {
 
   /** Uploads the current state of every file, one after the other. Resolves true if all of them were saved. */
   uploadAll() {
-    const snapshot = Object.entries(this.files).map(([kind, log]) => [kind, log.text(), log.lines.length]);
+    const snapshot = Object.entries(this.files).map(([kind, log]) => [kind, { csv: log.text() }, log.lines.length]);
+    for (const [kind, pdf] of Object.entries(this.pdfs)) snapshot.push([kind, { pdf }, 1]);
     const run = this.chain.then(async () => {
       let ok = true;
-      for (const [kind, csv, lines] of snapshot) {
+      for (const [kind, payload, lines] of snapshot) {
         if (this.saved[kind] === lines) continue; // nothing new since the last upload
-        if (await this.send(kind, csv)) this.saved[kind] = Math.max(this.saved[kind] ?? 0, lines);
+        if (await this.send(kind, payload)) this.saved[kind] = Math.max(this.saved[kind] ?? 0, lines);
         else ok = false;
       }
       this.failed = !ok;
@@ -71,8 +81,10 @@ export class Uploader {
     return run;
   }
 
-  async send(kind, csv) {
-    const body = JSON.stringify({ studyCode: this.studyCode, participant: this.participant, session: this.session, kind, csv });
+  /** payload: {csv} or {pdf: base64}. */
+  async send(kind, payload) {
+    const body = JSON.stringify({ studyCode: this.studyCode, participant: this.participant, session: this.session, kind,
+      ...payload });
     for (let attempt = 0; attempt <= UPLOAD_RETRIES; attempt++) {
       if (attempt > 0) await sleep(this.delay(attempt - 1));
       try {
@@ -88,11 +100,21 @@ export class Uploader {
 
   /** True when everything written so far is saved. */
   get complete() {
-    return Object.entries(this.files).every(([kind, log]) => this.saved[kind] === log.lines.length);
+    return Object.entries(this.files).every(([kind, log]) => this.saved[kind] === log.lines.length)
+      && Object.keys(this.pdfs).every((kind) => this.saved[kind] === 1);
   }
 
   fileName(kind) {
-    return `${this.participant}_${this.session}_${kind}.csv`;
+    return `${this.participant}_${this.session}_${kind}.${Object.hasOwn(this.pdfs, kind) ? 'pdf' : 'csv'}`;
+  }
+
+  /** Every file for the download fallback: [[name, Blob]]. */
+  downloads() {
+    const csvs = Object.entries(this.files).map(([kind, log]) => [this.fileName(kind),
+      new Blob([log.text()], { type: 'text/csv' })]);
+    const pdfs = Object.entries(this.pdfs).map(([kind, pdf]) => [this.fileName(kind),
+      new Blob([Uint8Array.from(atob(pdf), (ch) => ch.charCodeAt(0))], { type: 'application/pdf' })]);
+    return [...csvs, ...pdfs];
   }
 }
 
@@ -109,8 +131,9 @@ export async function checkStudyCode(studyCode, fetchImpl = (...a) => fetch(...a
   }
 }
 
-export function download(name, text) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
+/** Saves a Blob (or text as CSV) as a file. */
+export function download(name, data) {
+  const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type: 'text/csv' }));
   const a = document.createElement('a');
   a.href = url;
   a.download = name;

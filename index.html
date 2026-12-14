@@ -47,16 +47,9 @@
   <button id="test-mode" type="button" class="secondary" title="Play without a participant ID – nothing is saved">Test mode</button>
   <div id="test-badge" hidden>Test mode – nothing is saved</div>
 
-  <form id="start" autocomplete="off">
-    <h1>Maze study</h1>
-    <p>Please use a computer with a mouse or trackpad and a keyboard, in a recent Chrome, Firefox, Edge or Safari.
-      The study takes about 45–60 minutes. Find a quiet place and use full screen if you can.</p>
-    <label>Participant ID <input id="participant" name="participant" required placeholder="P07" spellcheck="false"></label>
-    <label>Study code <input id="code" name="code" required spellcheck="false"></label>
-    <button type="submit">Start</button>
-    <p id="start-error" role="alert"></p>
-    <noscript><p>This study needs JavaScript.</p></noscript>
-  </form>
+  <main id="intro" aria-live="polite">
+    <noscript><p>This study needs JavaScript. · Diese Studie braucht JavaScript.</p></noscript>
+  </main>
 
   <script type="module" src="src/main.js"></script>
 </body>

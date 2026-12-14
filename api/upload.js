@@ -1,8 +1,10 @@
 // Vercel serverless function: POST /api/upload saves one CSV of a session in the private data repo.
 //
-// Body (JSON): { studyCode, participant, session, kind, csv }
-//   kind "pointing" | "path" | "meta"  -> results/{participant}_{session}_{kind}.csv (created or replaced)
-//   kind "check"                       -> only checks the study code (start screen), no csv
+// Body (JSON): { studyCode, participant, session, kind, csv | pdf }
+//   kind "pointing" | "path" | "meta" | "questionnaire" | "debrief"
+//                    -> results/{participant}_{session}_{kind}.csv (created or replaced)
+//   kind "consent"   -> consent/{participant}_{session}_consent.pdf; pdf: the file, base64
+//   kind "check"     -> only checks the study code (start screen), no csv
 //
 // Environment variables (Vercel project settings):
 //   GITHUB_TOKEN   fine-grained token: only the data repo, Contents read and write
@@ -14,7 +16,9 @@
 import { timingSafeEqual } from 'node:crypto';
 
 export const MAX_CSV_BYTES = 2 * 1024 * 1024;
-export const PARTICIPANT = /^(P\d{2,3}|pilot\d{0,2})$/;
+export const MAX_PDF_BYTES = 1024 * 1024;
+// Self-made code (2 letters, day of birth, 2 letters: MU29NA); the older P07 and pilot IDs still work.
+export const PARTICIPANT = /^([A-Z]{2}(0[1-9]|[12]\d|3[01])[A-Z]{2}|P\d{2,3}|pilot\d{0,2})$/;
 export const SESSION = /^\d{8}-\d{6}$/;
 export const HEADERS = {
   pointing: 'participant,trial,mode,route,question,point,landmark,landmark_name,start_heading,x,y,pointed,correct,'
@@ -22,6 +26,9 @@ export const HEADERS = {
   path: 'participant,trial,mode,route,time,phase,point,x,y,heading,explored,event',
   meta: 'participant,session,trial,mode,route,fps_mean,fps_low,frames,window_w,window_h,screen_w,screen_h,'
     + 'pixel_ratio,pointer,browser,os',
+  questionnaire: `participant,session,language,age,gender,profession,${
+    Array.from({ length: 15 }, (_, i) => `sbsod_${i + 1}`).join(',')},sbsod_answered,sbsod_score`,
+  debrief: 'participant,session,trial,mode,route,layout_difficulty,pointing_difficulty,confidence,strategies,comments',
 };
 
 const API = 'https://api.github.com';
@@ -35,11 +42,17 @@ function sameCode(given, expected) {
 /** Checks the request. Returns null if it is fine, otherwise [status, message]. */
 export function validate(body, env) {
   if (!body || typeof body !== 'object') return [400, 'expected a JSON body'];
-  const { studyCode, participant, session, kind, csv } = body;
+  const { studyCode, participant, session, kind, csv, pdf } = body;
   if (!env.STUDY_CODE || !sameCode(studyCode, env.STUDY_CODE)) return [403, 'wrong study code'];
   if (kind === 'check') return null;
   if (typeof participant !== 'string' || !PARTICIPANT.test(participant)) return [400, 'bad participant ID'];
   if (typeof session !== 'string' || !SESSION.test(session)) return [400, 'bad session'];
+  if (kind === 'consent') {
+    if (typeof pdf !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(pdf)) return [400, 'pdf missing'];
+    if (pdf.length * 0.75 > MAX_PDF_BYTES) return [413, 'pdf too large'];
+    if (!Buffer.from(pdf.slice(0, 8), 'base64').toString('latin1').startsWith('%PDF-')) return [400, 'not a pdf'];
+    return null;
+  }
   if (!Object.hasOwn(HEADERS, kind)) return [400, 'bad kind'];
   if (typeof csv !== 'string') return [400, 'csv missing'];
   if (Buffer.byteLength(csv, 'utf8') > MAX_CSV_BYTES) return [413, 'csv too large'];
@@ -68,9 +81,10 @@ async function github(fetchImpl, env, method, path, body) {
 
 /** Creates or replaces the file. Returns [status, json]. */
 export async function save(body, env, fetchImpl = fetch) {
-  const { participant, session, kind, csv } = body;
-  const path = `results/${participant}_${session}_${kind}.csv`;
-  const content = Buffer.from(csv, 'utf8').toString('base64');
+  const { participant, session, kind, csv, pdf } = body;
+  const consent = kind === 'consent';
+  const path = consent ? `consent/${participant}_${session}_consent.pdf` : `results/${participant}_${session}_${kind}.csv`;
+  const content = consent ? pdf : Buffer.from(csv, 'utf8').toString('base64');
   for (let attempt = 0; attempt < 2; attempt++) {
     const existing = await github(fetchImpl, env, 'GET', path);
     let sha;

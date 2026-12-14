@@ -1,11 +1,16 @@
-// Start screen, loading, renderer, input (pointer lock + keys), pause (only between trials), game loop.
+// Intro (intro.js), loading, renderer, input (pointer lock + keys), pause (only between trials), game loop.
 import * as THREE from 'three';
 
 import {
-  BIRD, BIRD_CAMERA_HEIGHT, BIRD_VIEW_RADIUS, FIRST_PERSON, MODES, PARTICIPANT_PATTERN, PRACTICE, PRACTICE_LAYOUT,
-  SKIP_KEY, START_HEADING, VIEW_DISTANCE,
+  BIRD, BIRD_CAMERA_HEIGHT, BIRD_VIEW_RADIUS, FIRST_PERSON, MODES, PRACTICE, PRACTICE_LAYOUT, SKIP_KEY,
+  START_HEADING, VIEW_DISTANCE,
 } from './config.js';
-import { checkStudyCode, sessionStamp } from './log.js';
+import { t } from './i18n.js';
+import { message, runIntro } from './intro.js';
+import {
+  checkStudyCode, CsvLog, DEBRIEF_COLUMNS, META_COLUMNS, PATH_COLUMNS, POINTING_COLUMNS, QUESTIONNAIRE_COLUMNS,
+  sessionStamp, Uploader,
+} from './log.js';
 import { checkLayout, Maze } from './maze.js';
 import { captureLandmarks } from './pictures.js';
 import { loadRoutes } from './plan.js';
@@ -17,65 +22,53 @@ import { addHeadLight, loadTextures, World } from './world.js';
 
 const params = new URLSearchParams(location.search);
 const debug = location.hash.includes('debug');
-const form = document.getElementById('start');
-const errorText = document.getElementById('start-error');
-document.getElementById('code').value = params.get('code') ?? '';
-document.getElementById('participant').value = params.get('participant') ?? '';
-if (debug && location.hash.includes('autostart')) queueMicrotask(() => form.requestSubmit()); // local smoke test
-
-// Test mode: no participant ID or study code, nothing is uploaded.
 const testButton = document.getElementById('test-mode');
-testButton.addEventListener('click', async () => {
-  if (form.querySelector('button').disabled) return; // a normal start is already loading
-  testButton.disabled = true;
-  form.querySelector('button').disabled = true;
-  errorText.textContent = 'Loading the maze (test mode)…';
-  try {
-    await start({ participant: 'test', studyCode: '', test: true });
-  } catch (error) {
-    console.error(error);
-    errorText.textContent = `This browser could not start the study (${error.message}). Please try a recent Chrome or Firefox.`;
-    testButton.disabled = false;
-    form.querySelector('button').disabled = false;
-  }
-});
+let starting = false;
 
-form.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const participant = document.getElementById('participant').value.trim();
-  const studyCode = document.getElementById('code').value.trim();
-  const button = form.querySelector('button');
-  if (!PARTICIPANT_PATTERN.test(participant)) {
-    errorText.textContent = 'The participant ID looks like P07 (a P and 2–3 digits).';
-    return;
-  }
-  if (testButton.disabled) return; // a test run is already loading
-  button.disabled = true;
-  testButton.disabled = true;
-  errorText.textContent = 'Checking…';
-  const check = await checkStudyCode(studyCode);
-  if (check === 'wrong' || (check === 'offline' && !debug)) {
-    errorText.textContent = check === 'wrong' ? 'The study code is not right.'
-      : 'The server can not be reached. Please check your internet connection and try again.';
-    button.disabled = false;
-    testButton.disabled = false;
-    return;
-  }
-  errorText.textContent = 'Loading the maze…';
-  try {
-    await start({ participant, studyCode });
-  } catch (error) {
-    console.error(error);
-    errorText.textContent = `This browser could not start the study (${error.message}). Please try a recent Chrome or Firefox.`;
-    button.disabled = false;
-    testButton.disabled = false;
-  }
-});
-
-async function start({ participant, studyCode, test = false }) {
+/** CSV logs and uploader of one session. test: nothing is uploaded. */
+function recorderFor(participant, studyCode, test = false) {
   const session = sessionStamp();
+  const logs = {
+    pointing: new CsvLog(POINTING_COLUMNS), path: new CsvLog(PATH_COLUMNS), meta: new CsvLog(META_COLUMNS),
+    questionnaire: new CsvLog(QUESTIONNAIRE_COLUMNS), debrief: new CsvLog(DEBRIEF_COLUMNS),
+  };
+  const uploader = new Uploader({ studyCode, participant, session, files: logs });
+  return { participant, session, logs, uploader, upload: () => (test ? Promise.resolve(true) : uploader.uploadAll()) };
+}
+
+async function launch(recorder, test) {
+  starting = true;
+  testButton.hidden = true;
+  message(t('loading'));
+  try {
+    await start({ recorder, test });
+  } catch (error) {
+    console.error(error);
+    message(t('cantStart', error.message));
+  }
+}
+
+// Test mode: straight into the game in the chosen language (English before a choice), nothing is uploaded.
+testButton.addEventListener('click', () => {
+  if (!starting) launch(recorderFor('test', '', true), true);
+});
+
+async function checkCode(code) {
+  const check = await checkStudyCode(code);
+  return check === 'offline' && debug ? 'ok' : check; // local development without the server
+}
+
+if (debug && location.hash.includes('autostart')) { // local smoke test: no intro
+  launch(recorderFor(params.get('participant') ?? 'pilot', params.get('code') ?? ''), false);
+} else {
+  runIntro({ studyCode: params.get('code'), checkCode, recorderFor }).then((recorder) => {
+    if (!starting) launch(recorder, false);
+  });
+}
+
+async function start({ recorder, test = false }) {
   // same ID -> same order; a test run gets a fresh order each time
-  const rng = await PyRandom.fromString(test ? `test-${session}-${Math.random()}` : participant);
+  const rng = await PyRandom.fromString(test ? `test-${recorder.session}-${Math.random()}` : recorder.participant);
   const routes = loadRoutes(await (await fetch('data/routes.json')).json());
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -145,6 +138,10 @@ async function start({ participant, studyCode, test = false }) {
       app.done = true;
       document.exitPointerLock?.();
     },
+    releaseMouse() {
+      keys.clear();
+      document.exitPointerLock?.();
+    },
   };
 
   function fitBird() {
@@ -181,16 +178,17 @@ async function start({ participant, studyCode, test = false }) {
   // Pausing only between trials. Inside a trial (Esc, another window) the trial goes on: the mouse is
   // captured again with the next click, and the event is logged.
   const inTrial = () => study?.inTrial;
+  const inForm = () => study?.form; // the debrief questions: the mouse is free on purpose
   document.addEventListener('pointerlockchange', () => {
     ui.show(relock, !locked() && !app.done && inTrial());
-    if (locked() || app.done) return;
+    if (locked() || app.done || inForm()) return;
     if (inTrial()) {
       keys.clear();
       study.event('mouse_released');
     } else setPaused(true);
   });
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden || app.done) return;
+    if (!document.hidden || app.done || inForm()) return;
     if (inTrial()) {
       keys.clear();
       study.event('tab_hidden');
@@ -202,7 +200,7 @@ async function start({ participant, studyCode, test = false }) {
     if (locked()) setPaused(false);
   });
   document.getElementById('quit').addEventListener('click', () => {
-    if (!confirm(test ? 'Really end the test run now?' : 'Really end the study now? What you have done so far is saved.')) return;
+    if (!confirm(test ? t('quitConfirmTest') : t('quitConfirm'))) return;
     setPaused(false);
     study.finish(true);
   });
@@ -214,7 +212,7 @@ async function start({ participant, studyCode, test = false }) {
     mouse[1] += e.movementY;
   });
   document.addEventListener('mousedown', (e) => {
-    if (e.button !== 0 || app.done || app.paused || !study) return;
+    if (e.button !== 0 || app.done || app.paused || !study || inForm()) return;
     if (!locked()) {
       lock();
       return;
@@ -223,12 +221,12 @@ async function start({ participant, studyCode, test = false }) {
   });
   document.getElementById('screen').addEventListener('click', () => {
     // On a screen the click itself continues; it also captures the mouse for the next phase.
-    if (!locked() && !app.done && !app.paused) {
+    if (!locked() && !app.done && !app.paused && !inForm()) {
       lock().then(() => { if (locked()) study.click(); });
     }
   });
   document.addEventListener('keydown', (e) => {
-    if (app.done || !study) return;
+    if (app.done || !study || inForm()) return;
     if (e.code === SKIP_KEY) {
       e.preventDefault();
       study.skip();
@@ -252,11 +250,17 @@ async function start({ participant, studyCode, test = false }) {
   });
 
   // ---------- Go ----------
-  form.hidden = true;
+  document.getElementById('intro').hidden = true;
   testButton.hidden = true;
-  ui.show(document.getElementById('test-badge'), test);
+  const badge = document.getElementById('test-badge');
+  badge.textContent = t('testBadge');
+  ui.show(badge, test);
+  document.querySelector('#pause h2').textContent = t('paused');
+  document.getElementById('continue').textContent = t('resume');
+  document.getElementById('quit').textContent = t('quit');
+  relock.textContent = t('relock');
   app.setTrial(FIRST_PERSON, routes.keys().next().value);
-  study = new Study(app, { participant, session, studyCode, rng, debug, test });
+  study = new Study(app, { recorder, rng, debug, test });
   ui.show(ui.hud);
   if (debug) window.study = study; // for checks in the browser console
   await lock(); // still inside the click on Start

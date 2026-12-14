@@ -3,12 +3,16 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { HEADERS } from '../api/upload.js';
-import { CsvLog, int, META_COLUMNS, PATH_COLUMNS, POINTING_COLUMNS, sessionStamp, Uploader } from '../src/log.js';
+import {
+  CsvLog, DEBRIEF_COLUMNS, int, META_COLUMNS, PATH_COLUMNS, POINTING_COLUMNS, QUESTIONNAIRE_COLUMNS, sessionStamp, Uploader,
+} from '../src/log.js';
 
 test('headers match what the upload function accepts', () => {
   assert.equal(POINTING_COLUMNS.join(','), HEADERS.pointing);
   assert.equal(PATH_COLUMNS.join(','), HEADERS.path);
   assert.equal(META_COLUMNS.join(','), HEADERS.meta);
+  assert.equal(QUESTIONNAIRE_COLUMNS.join(','), HEADERS.questionnaire);
+  assert.equal(DEBRIEF_COLUMNS.join(','), HEADERS.debrief);
 });
 
 test('numbers as Python writes them: floats .3f, ints as they are, CRLF', () => {
@@ -56,4 +60,19 @@ test('gives up after the retries, and at once on a rejected request', async () =
   assert.equal(await up.uploadAll(), false);
   assert.equal(s.bodies.length, 5);
   assert.ok(up.failed && !up.complete);
+});
+
+test('uploads a PDF once, and names it .pdf', async () => {
+  const s = server(200, 200);
+  const up = new Uploader({ studyCode: 'c', participant: 'MU29NA', session: '20270114-103012', files: {},
+    fetchImpl: s.fetchImpl, delay: () => 0 });
+  up.pdfs.consent = 'JVBERi0xLjM=';
+  assert.ok(!up.complete);
+  assert.equal(await up.uploadAll(), true);
+  assert.equal(await up.uploadAll(), true);
+  assert.equal(s.bodies.length, 1);
+  assert.deepEqual(s.bodies[0], { studyCode: 'c', participant: 'MU29NA', session: '20270114-103012', kind: 'consent',
+    pdf: 'JVBERi0xLjM=' });
+  assert.ok(up.complete);
+  assert.equal(up.fileName('consent'), 'MU29NA_20270114-103012_consent.pdf');
 });

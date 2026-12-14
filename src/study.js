@@ -1,14 +1,18 @@
 // Study flow (within-subject): first a practice in a small maze (not saved), then
 // 6 trials = 3 routes x 2 views in random order.
-// Every trial: free exploration (learning), then the pointing test (turning only, no walking).
-// Data: path, pointing and meta CSVs, uploaded after every trial.
+// Every trial: free exploration (learning), then the pointing test (turning only, no walking), then the debrief
+// questions. Data: path, pointing, meta and debrief CSVs, uploaded after every trial (the questionnaire and the
+// consent form were uploaded before, see intro.js).
 import {
-  BIRD, CONTACT, EXTRA_LEARNING_TIME, LEARNING_REQUIRED, LOG_INTERVAL, PRACTICE, PRACTICE_EXTRA_TIME, PRACTICE_HEADING,
+  BIRD, EXTRA_LEARNING_TIME, LEARNING_REQUIRED, LOG_INTERVAL, PRACTICE, PRACTICE_EXTRA_TIME, PRACTICE_HEADING,
   PRACTICE_MODES, PRACTICE_ROUTE,
 } from './config.js';
-import { CsvLog, download, environment, FrameStats, int, META_COLUMNS, PATH_COLUMNS, POINTING_COLUMNS, Uploader } from './log.js';
+import { language, t } from './i18n.js';
+import { debriefForm, el } from './intro.js';
+import { download, environment, FrameStats, int } from './log.js';
 import { bearing, compass, NAMES } from './maze.js';
 import { planTest, planTrials } from './plan.js';
+import { DEBRIEF } from './questionnaire.js';
 import { pmod } from './rng.js';
 
 const SCREEN_DELAY = 0.8; // s, clicks on a new screen are ignored this long
@@ -17,13 +21,14 @@ const FEEDBACK_PAUSE = 2.5; // s, practice: how long the feedback on an answer i
 const WELL_DONE = 20;      // degrees, practice: an answer this close counts as good
 const GREEN = '#59d98e';
 const GOLD = '#ffcc33';
-const VIEW_NAMES = { [BIRD]: "Bird's-eye view" };
 
 export class Study {
   /** app: {player, world, routes, ui, pictures, practice, practicePictures, setTrial(mode, route), mode, paused,
    * onDone()} */
-  constructor(app, { participant, session, studyCode, rng, debug, test = false }) {
-    Object.assign(this, { app, participant, session, debug, rng, test }); // test: nothing is uploaded
+  /** recorder: {participant, session, logs, uploader} from main.js. test: nothing is uploaded. */
+  constructor(app, { recorder, rng, debug, test = false }) {
+    const { participant, session } = recorder;
+    Object.assign(this, { app, participant, session, debug, rng, test });
     this.player = app.player;
     this.ui = app.ui;
     this.pictures = app.pictures; // mode -> {kind: url}
@@ -47,11 +52,12 @@ export class Study {
     this.screenAction = null;
     this.frames = new FrameStats();
 
-    this.answers = new CsvLog(POINTING_COLUMNS);
-    this.path = new CsvLog(PATH_COLUMNS);
-    this.meta = new CsvLog(META_COLUMNS);
-    this.uploader = new Uploader({ studyCode, participant, session,
-      files: { pointing: this.answers, path: this.path, meta: this.meta } });
+    this.form = false; // the debrief questions are open: the mouse is free, the keys are for typing
+    this.answers = recorder.logs.pointing;
+    this.path = recorder.logs.path;
+    this.meta = recorder.logs.meta;
+    this.debrief = recorder.logs.debrief;
+    this.uploader = recorder.uploader;
     console.info('Trial order:', this.trials.map(([m, r]) => `${m} route ${r}`).join(', '));
     if (PRACTICE && app.practice && PRACTICE_MODES.length) this.nextPractice();
     else this.nextTrial();
@@ -68,7 +74,7 @@ export class Study {
 
   get currentPictures() { return (this.practicing ? this.app.practicePictures : this.pictures)[this.app.mode]; }
 
-  get blocking() { return this.screenAction !== null || this.phase === 'done'; }
+  get blocking() { return this.screenAction !== null || this.form || this.phase === 'done'; }
 
   // ---------- Screens ----------
 
@@ -126,27 +132,18 @@ export class Study {
   get extraTime() { return this.practicing ? PRACTICE_EXTRA_TIME : EXTRA_LEARNING_TIME; }
 
   get title() {
-    if (!this.practicing) return `Trial ${this.trialIndex + 1} of ${this.trials.length}`;
-    return PRACTICE_MODES.length > 1 ? `Practice ${this.practiceIndex + 1} of ${PRACTICE_MODES.length}` : 'Practice';
+    if (!this.practicing) return t('trial', this.trialIndex + 1, this.trials.length);
+    return PRACTICE_MODES.length > 1 ? t('practiceOf', this.practiceIndex + 1, PRACTICE_MODES.length) : t('practice');
   }
 
   showLearningScreen(intro) {
     const mode = this.app.mode;
-    const view = VIEW_NAMES[mode] ?? 'First-person view';
-    const move = mode === BIRD ? 'with W A S D' : 'with W A S D and look around with the mouse';
-    const t = this.extraTime;
-    const more = t >= 60 ? `${t / 60} more minute${t !== 60 ? 's' : ''}` : `${t} more seconds`;
+    const view = mode === BIRD ? t('birdView') : t('firstPerson');
+    const move = mode === BIRD ? t('moveBird') : t('moveFirst');
     this.showScreen(
-      `${this.title} – ${view}\n\n${intro}`
-      + `Learning phase: explore the maze. Move ${move}.\n\nRemember well where these landmarks are:`,
+      `${intro}${this.title} – ${view}\n\n${t('learningText', move)}`,
       () => this.startLearning(),
-      {
-        pictures: Object.values(this.currentPictures),
-        below: 'The circle in the top right corner fills up as you explore the maze. '
-          + `Once it is full, you have ${more} to keep exploring, `
-          + 'then the test starts by itself. You can also start it earlier with Enter.\n\n'
-          + 'During a trial you can not pause: please take breaks only between the trials.\n\nClick to start.',
-      },
+      { pictures: Object.values(this.currentPictures), below: t('learningBelow', t('moreTime', this.extraTime)) },
     );
   }
 
@@ -163,10 +160,7 @@ export class Study {
       number, position, heading: PRACTICE_HEADING, targets: maze.landmarks().map(([kind, pos]) => [kind, pos]), near: [],
     }));
     this.pointIndex = -1;
-    this.showLearningScreen(this.practiceIndex === 0
-      ? 'Before the study starts, a short practice in a small maze with two landmarks. It works just like the real '
-        + 'trials, so you can get to know the task and check that everything works. The practice is not saved.\n\n'
-      : '');
+    this.showLearningScreen(this.practiceIndex === 0 ? t('practiceIntro') : '');
   }
 
   endPractice() {
@@ -175,18 +169,12 @@ export class Study {
     this.player.setPointing(false);
     this.time = 0;
     this.nextLog = 0;
-    this.showScreen(
-      'Practice done!\n\nIf you could walk, look around and point, everything works. '
-      + `If something did not work, please tell ${CONTACT} before you go on.\n\n`
-      + `Now the study starts: ${this.trials.length} trials. Click to start.`,
-      () => this.nextTrial(),
-    );
+    this.showScreen(t('practiceDone', t('contact'), this.trials.length), () => this.nextTrial());
   }
 
   // ---------- Trials ----------
 
   nextTrial() {
-    if (this.trialIndex >= 0) this.endTrial();
     this.phase = 'break';
     this.trialIndex++;
     if (this.trialIndex >= this.trials.length) return this.finish();
@@ -209,7 +197,7 @@ export class Study {
     this.ui.show(this.ui.progressBox);
     this.ui.setStatus('');
     this.ui.show(this.ui.status);
-    this.ui.setHelp(`WASD: move | Shift: run\n${this.bird ? '' : 'Mouse: look around | '}R: back to start`);
+    this.ui.setHelp(t('help', this.bird));
     this.event('start_learning');
   }
 
@@ -229,8 +217,7 @@ export class Study {
       return;
     }
     const left = Math.floor(this.extraLeft + 0.999);
-    this.ui.setStatus(`Everything explored!\nKeep exploring: ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}\n`
-      + 'Enter: start the test now');
+    this.ui.setStatus(t('explored', left));
   }
 
   // ---------- Test phase ----------
@@ -240,31 +227,26 @@ export class Study {
     this.extraLeft = null;
     this.ui.show(this.ui.progressBox, false);
     this.ui.show(this.ui.status, false);
-    const turn = this.bird ? 'Turn the arrow with the mouse' : 'Turn with the mouse';
-    const look = this.bird ? 'look at the map around you' : 'look around with the mouse';
-    this.showScreen(
-      `${this.title} – Test phase\n\n`
-      + `You will now be taken to ${this.points.length > 1 ? 'different places' : 'a place'} in this maze. `
-      + `There you can not walk, only ${look} to find out where you are.\n\n`
-      + `Then you will see a picture of a landmark. ${turn} to face exactly towards it `
-      + '(in a straight line, through the walls) and click.'
-      + (this.practicing ? ' In the practice you are told how close you were.' : '') + '\n\nClick to start.',
-      () => this.nextPoint(),
-    );
+    this.showScreen(`${t('testTitle', this.title)}\n\n${t('testText', this.bird, this.points.length > 1, this.practicing)}`,
+      () => this.nextPoint());
   }
 
   nextPoint() {
     this.pointIndex++;
-    if (this.pointIndex >= this.points.length) return this.practicing ? this.nextPractice() : this.nextTrial();
+    if (this.pointIndex >= this.points.length) {
+      if (this.practicing) return this.nextPractice();
+      this.endTrial();
+      return this.askDebrief();
+    }
     this.player.setPointing(false);
-    this.showScreen(`Place ${this.pointIndex + 1} of ${this.points.length}\n\nClick to go there.`, () => this.enterPoint());
+    this.showScreen(t('place', this.pointIndex + 1, this.points.length), () => this.enterPoint());
   }
 
   enterPoint() {
     const { number, position, heading, targets } = this.points[this.pointIndex];
     this.player.teleport(position, heading);
     this.player.setPointing(true); // turning only
-    this.ui.setHelp(`${this.bird ? 'Mouse: turn the arrow' : 'Mouse: look around'} | Click: confirm direction`);
+    this.ui.setHelp(t('pointHelp', this.bird));
     this.targets = [...targets];
     this.event(`teleport_point_${number}`);
     this.ask();
@@ -278,9 +260,8 @@ export class Study {
     }
     this.question = this.targets.shift();
     this.answerTime = 0;
-    const turn = this.bird ? 'Turn the arrow towards this landmark' : 'Turn towards this landmark';
     this.ui.showPicture(this.currentPictures[this.question[0]]);
-    this.ui.setPrompt(`${turn} and click.`);
+    this.ui.setPrompt(t('pointPrompt', this.bird));
     this.ui.show(this.ui.prompt);
   }
 
@@ -305,7 +286,7 @@ export class Study {
     this.event(`${skipped ? 'skip' : 'answer'}_${kind}`);
     this.question = null;
     this.ui.show(this.ui.picture, false);
-    this.ui.setPrompt('Saved');
+    this.ui.setPrompt(t('saved'));
     this.cooldown = SAVED_PAUSE;
     setTimeout(() => this.ask(), SAVED_PAUSE * 1000);
   }
@@ -317,12 +298,36 @@ export class Study {
     const off = Math.round(Math.abs(error));
     this.question = null;
     this.ui.show(this.ui.picture, false);
-    let text = 'Skipped';
-    if (!skipped && off <= WELL_DONE) text = `Well done: only ${off}° off.`;
-    else if (!skipped) text = `${off}° off: the ${NAMES[kind]} is further to the ${error > 0 ? 'left' : 'right'}.`;
+    let text = t('skipped');
+    if (!skipped && off <= WELL_DONE) text = t('wellDone', off);
+    else if (!skipped) text = t('furtherTo', off, t('landmarks')[kind], error > 0);
     this.ui.setPrompt(text);
     this.cooldown = FEEDBACK_PAUSE;
     setTimeout(() => this.ask(), FEEDBACK_PAUSE * 1000);
+  }
+
+  /** After every trial: a few questions on a full screen, with the mouse free. Then the next trial. */
+  askDebrief() {
+    this.phase = 'break';
+    this.player.setPointing(false);
+    this.ui.setHelp('');
+    this.ui.show(this.ui.prompt, false);
+    this.form = true;
+    this.app.releaseMouse();
+    const [mode, route] = this.trial;
+    const form = debriefForm(DEBRIEF[language()], (a) => {
+      const v = (x) => (x === null ? '' : int(x));
+      this.debrief.write(this.participant, this.session, int(this.trialIndex + 1), mode, int(route), v(a.layout),
+        v(a.pointing), v(a.confidence), a.strategies, a.comments);
+      if (!this.test) this.uploader.uploadAll();
+      this.form = false;
+      this.ui.screen.classList.remove('form-screen');
+      this.nextTrial();
+    });
+    this.ui.showScreen(t('debriefTitle', this.trialIndex + 1, this.trials.length), { extra: [form] });
+    this.ui.screen.classList.add('form-screen');
+    this.ui.screen.scrollTop = 0;
+    this.screenAction = null;
   }
 
   /** After every trial: one meta row, then save everything written so far. */
@@ -346,8 +351,8 @@ export class Study {
     this.ui.show(this.ui.progressBox, false);
     this.ui.show(this.ui.status, false);
     const state = document.createElement('p');
-    state.textContent = this.test ? 'Test mode – nothing was saved.' : 'Saving your data…';
-    this.showScreen(quit ? 'You ended the study early – thank you!' : 'Done – thank you very much!', () => {},
+    state.textContent = this.test ? t('testNothingSaved') : t('saving');
+    this.showScreen(quit ? t('quitTitle') : t('doneTitle'), () => {},
       { extra: [state] });
     this.screenAction = null; // the screen stays
     this.app.onDone();
@@ -358,27 +363,24 @@ export class Study {
     const ok = await this.uploader.uploadAll();
     if (ok && this.uploader.complete) {
       state.className = 'ok';
-      state.textContent = 'Data saved ✓\n\nYou can close this tab now.';
+      state.textContent = t('dataSaved');
       return;
     }
     state.className = 'error';
-    state.textContent = 'Your data could not be uploaded. Please download the files below and send them to '
-      + `${CONTACT}. Please keep this tab open until you have downloaded them.`;
-    const retry = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Try uploading again' });
+    state.textContent = t('uploadFailed', t('contact'));
+    const retry = el('button', { type: 'button', textContent: t('retryUpload') });
     retry.addEventListener('click', async () => {
       retry.disabled = true;
       if ((await this.uploader.uploadAll()) && this.uploader.complete) {
         state.className = 'ok';
-        state.textContent = 'Data saved ✓\n\nYou can close this tab now.';
+        state.textContent = t('dataSaved');
         retry.remove();
       }
       retry.disabled = false;
     });
-    const buttons = Object.entries(this.uploader.files).map(([kind, log]) => {
-      const b = Object.assign(document.createElement('button'), {
-        type: 'button', className: 'secondary', textContent: `Download ${this.uploader.fileName(kind)}`,
-      });
-      b.addEventListener('click', () => download(this.uploader.fileName(kind), log.text()));
+    const buttons = this.uploader.downloads().map(([name, blob]) => {
+      const b = el('button', { type: 'button', className: 'secondary', textContent: t('download', name) });
+      b.addEventListener('click', () => download(name, blob));
       return b;
     });
     this.ui.screenExtra.append(retry, ...buttons);
