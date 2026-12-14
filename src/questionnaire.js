@@ -171,13 +171,15 @@ export const CONSENT = {
         + 'Umgebung zurechtfinden. Bitte lesen Sie dieses Formular sorgfältig. Fragen Sie das Forschungsteam zu allem, '
         + 'was unklar ist, bevor Sie sich für oder gegen eine Teilnahme entscheiden.' },
       { h: '2. Ziel der Studie' },
-      { p: 'Wir möchten verstehen, wie die Art, einen Ort kennenzulernen – über eine Karte aus der Vogelperspektive '
-        + 'oder indem man sich in der Ich-Perspektive durch ihn bewegt –, beeinflusst, wie gut man später auf einen '
-        + 'verdeckten Orientierungspunkt zeigen kann, nachdem man an eine unbekannte Stelle versetzt wurde. Außerdem '
-        + 'untersuchen wir, wie sicher sich Menschen bei ihren Antworten fühlen.' },
-      { p: 'Die Studie nutzt eine eigens erstellte 3D-Umgebung mit Orientierungspunkten, aber ohne Umgebungshinweise. '
-        + 'Ihre Ergebnisse werden als Gruppe mit denen anderer Teilnehmender verglichen. '
-        + 'Sie sind keine Bewertung Ihrer Person, und es gibt kein richtiges oder falsches Vorgehen.' },
+      { p: 'Man kann einen Ort auf zwei Arten kennenlernen: von oben auf einer Karte (Vogelperspektive) oder indem '
+        + 'man selbst hindurchgeht (Ich-Perspektive). Wir untersuchen, welche Art besser hilft, sich zu orientieren. '
+        + 'Dazu werden Sie später an eine unbekannte Stelle gebracht. Von dort zeigen Sie auf einen '
+        + 'Orientierungspunkt, den Sie nicht sehen können. Außerdem fragen wir, wie sicher Sie sich bei Ihren '
+        + 'Antworten sind.' },
+      { p: 'Die Studie findet in einer 3D-Umgebung statt, die wir selbst gebaut haben. Darin gibt es '
+        + 'Orientierungspunkte, aber keine weiteren Hinweise aus der Umgebung. '
+        + 'Wir werten Ihre Ergebnisse zusammen mit denen aller anderen Teilnehmenden aus. '
+        + 'Es geht nicht darum, Sie persönlich zu bewerten. Es gibt kein Richtig oder Falsch.' },
       { h: '3. Ablauf der Teilnahme' },
       { p: 'Sie nehmen an einer Sitzung von etwa 60 Minuten mit den folgenden Schritten teil:' },
       { ol: ['Einverständnis und Anleitung.', 'Fragebogen.', 'Übungsdurchgang.', 'Experimentelle Durchgänge.',
