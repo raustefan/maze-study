@@ -22,8 +22,11 @@ export const BIRD_CAMERA_HEIGHT = 20.0;
 // Study flow: one maze. Every trial the fixed landmarks stay where layouts/maze.txt puts them; the moving ones are
 // placed at random spots (a new arrangement every trial). Only the moving ones are asked in the test.
 export const TRIALS_PER_MODE = 3;      // 2 views x 3 = 6 trials, in random order
-export const FIXED_LANDMARKS = ['tree', 'obelisk', 'lamp'];
-export const MOVING_LANDMARKS = ['fountain', 'bench', 'planter', 'statue'];
+// Fixed ones stand on the main ways (you pass them while exploring); moving ones fill the rest of the maze.
+export const FIXED_LANDMARKS = ['fountain', 'obelisk', 'statue'];
+export const MOVING_LANDMARKS = ['tree', 'bench', 'planter', 'lamp'];
+export const FIXED_CLEARANCE = 7.0;    // m, a moving landmark stands at least this far from every fixed one
+export const MOVING_SPACING = 9.0;     // m, and from every other moving one (cells are 4.8 m apart)
 export const TEST_POINTS = [1, 3, 5];  // null = all of them
 export const TARGETS_PER_POINT = 3;    // moving landmarks asked per test point (never one you can see from there)
 export const MIN_TARGETS_PER_POINT = 2; // the random arrangement hides at least this many from every test point

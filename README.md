@@ -2,7 +2,7 @@
 
 A browser-based navigation study (three.js on Vercel). Participants explore a small closed maze with 7 landmarks,
 then point towards landmarks they can't see. One maze, 2 views (first person, bird's-eye) × 3 = 6 trials in
-random order. 3 landmarks always stay in place; the other 4 stand somewhere new in every trial, and only those are
+random order. 3 landmarks always stay in place on the main ways; the other 4 stand somewhere new in every trial, and only those are
 asked.
 
 - **Study:** https://maze-study-rho.vercel.app. Send each participant `…/?code=<STUDY_CODE>` (without it, they
@@ -44,10 +44,11 @@ nothing is uploaded.
 
 - **Maze:** one floor plan ([`layouts/maze.txt`](layouts/maze.txt)), the same in every trial. The outer walls are
   painted per side (north blue, east yellow, south red, west green). There is no sun and there are no shadows.
-- **Landmarks:** *fixed* ones (tree, obelisk, street lamp) always stand where the floor plan puts them. The
-  *moving* ones (fountain, bench, flower tub, statue) are placed at random corridor cells in every trial: not on or
-  next to the start, a test point or a fixed landmark, not next to each other, and so that at least 2 of them are
-  hidden from every test point. Which are fixed and moving: `FIXED_LANDMARKS` / `MOVING_LANDMARKS` in
+- **Landmarks:** *fixed* ones stand on the main ways, where you pass anyway: fountain (east room), obelisk (start
+  room, straight ahead), statue (south hall, where the middle corridor comes in). The *moving* ones (tree, bench,
+  flower tub, street lamp) are placed at random cells in every trial, filling the rest of the maze: not on or next
+  to the start or a test point, at least 7 m from every fixed landmark and 9 m from each other, and so that at
+  least 2 of them are hidden from every test point (13 possible cells). Which are fixed and moving: `FIXED_LANDMARKS` / `MOVING_LANDMARKS` in
   `config.js`.
 - **Views:** *first person* (mouse look) and *bird's-eye* (top-down, north up, only a 7 m circle visible).
 - **Practice:** before the first trial, a small maze with two landmarks of its own (well, flag) and one test

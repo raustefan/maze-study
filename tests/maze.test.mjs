@@ -1,6 +1,6 @@
 // The maze and the study plan. fixtures.json holds reference values from the former Python version of the study
-// for the floor plan (with all landmarks where layouts/maze.txt puts them): as long as it and the config are
-// unchanged, the geometry must be exactly the same.
+// for the floor plan: as long as its walls, start, test points and the config are unchanged, the geometry must be
+// exactly the same (landmarks are placed differently now and not compared).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -25,7 +25,8 @@ const closeDeep = (a, b, msg = '') => {
   else assert.deepEqual(a, b, msg);
 };
 
-const unchanged = JSON.stringify(layout) === JSON.stringify(fixtures.grids['1'])
+const noLandmarks = (grid) => grid.map((row) => row.replace(new RegExp(`[${Object.keys(LANDMARKS).join('')}]`, 'g'), '.'));
+const unchanged = JSON.stringify(noLandmarks(layout)) === JSON.stringify(noLandmarks(fixtures.grids['1']))
   && Object.entries(fixtures.config).every(([key, value]) => JSON.stringify(config[key]) === JSON.stringify(value));
 const reference = { skip: unchanged ? false : 'floor plan or config changed since the Python reference' };
 
@@ -33,7 +34,7 @@ test('data/maze.json is up to date (else: node tools/build-maze.mjs)', () => {
   assert.deepEqual(buildMaze(), mazeJson);
 });
 
-test('walls, cells, landmarks, line of sight as in Python', reference, () => {
+test('walls, cells, line of sight as in Python', reference, () => {
   const want = fixtures.mazes['1'];
   const full = new Maze(layout);
   close(full.width, want.width, 'width');
@@ -43,7 +44,6 @@ test('walls, cells, landmarks, line of sight as in Python', reference, () => {
   for (const side of ['north', 'east', 'south', 'west']) closeDeep(full.border()[side], want.border[side], side);
   const cells = full.cells();
   closeDeep(cells, want.cells, 'cells');
-  closeDeep(full.landmarks(), want.landmarks, 'landmarks');
   closeDeep(full.testPoints(), want.test_points, 'test points');
   for (const s of want.seen) assert.deepEqual(full.seenCells(s.from, cells), s.cells, `seen from ${s.from}`);
   for (const v of want.visible) assert.equal(full.visible(v.p, v.q), v.visible);
@@ -56,6 +56,7 @@ test('trials: every view TRIALS_PER_MODE times', async () => {
 });
 
 test('arrangements: fixed landmarks stay, moving ones on free spots, apart, hidden enough', () => {
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   const fixed = Object.fromEntries(maze.landmarks().map(([kind, pos]) => [kind, pos]));
   const spots = arranger.spots.map((s) => JSON.stringify(s.cell));
   const layouts = new Set();
@@ -68,9 +69,11 @@ test('arrangements: fixed landmarks stay, moving ones on free spots, apart, hidd
     for (const kind of config.FIXED_LANDMARKS) assert.deepEqual(where[kind], fixed[kind], kind);
     const cells = m.find(Object.keys(LANDMARKS).join('')).filter(([ch]) => config.MOVING_LANDMARKS.includes(LANDMARKS[ch]));
     for (const [, r, c] of cells) assert.ok(spots.includes(JSON.stringify([r, c])), `spot ${r},${c}`);
-    cells.forEach(([, r0, c0], k) => cells.slice(k + 1).forEach(([, r1, c1]) => {
-      assert.ok(Math.abs(r0 - r1) + Math.abs(c0 - c1) > 2, 'two moving landmarks side by side');
-    }));
+    const moving = cells.map(([, r, c]) => m.center(r, c));
+    moving.forEach((p, k) => {
+      for (const q of moving.slice(k + 1)) assert.ok(dist(p, q) >= config.MOVING_SPACING, 'moving landmarks too close');
+      for (const kind of config.FIXED_LANDMARKS) assert.ok(dist(p, fixed[kind]) >= config.FIXED_CLEARANCE, `too close to ${kind}`);
+    });
     const plan = planTest(m, rng);
     assert.equal(plan.length, config.TEST_POINTS.length);
     for (const p of plan) {
