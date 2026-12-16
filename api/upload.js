@@ -22,14 +22,14 @@ export const MAX_PDF_BYTES = 1024 * 1024;
 export const PARTICIPANT = /^([A-Z]{2}(0[1-9]|[12]\d|3[01])[A-Z]{2}|P\d{2,3}|pilot\d{0,2})$/;
 export const SESSION = /^\d{8}-\d{6}$/;
 export const HEADERS = {
-  pointing: 'participant,trial,mode,route,question,point,landmark,landmark_name,start_heading,x,y,pointed,correct,'
-    + 'error,abs_error,rt,visible_landmarks',
-  path: 'participant,trial,mode,route,time,phase,point,x,y,heading,explored,event',
-  meta: 'participant,session,trial,mode,route,fps_mean,fps_low,frames,window_w,window_h,screen_w,screen_h,'
-    + 'pixel_ratio,pointer,browser,os',
+  pointing: 'participant,trial,mode,question,point,landmark,landmark_name,target_x,target_y,start_heading,x,y,'
+    + 'pointed,correct,error,abs_error,rt,visible_landmarks',
+  path: 'participant,trial,mode,time,phase,point,x,y,heading,explored,event',
+  meta: 'participant,session,trial,mode,fps_mean,fps_low,frames,window_w,window_h,screen_w,screen_h,'
+    + 'pixel_ratio,pointer,browser,os,landmarks',
   questionnaire: `participant,session,language,age,gender,profession,${
     Array.from({ length: 15 }, (_, i) => `sbsod_${i + 1}`).join(',')},sbsod_answered,sbsod_score`,
-  debrief: 'participant,session,trial,mode,route,layout_difficulty,pointing_difficulty,confidence,strategies,comments',
+  debrief: 'participant,session,trial,mode,layout_difficulty,pointing_difficulty,confidence,strategies,comments',
 };
 
 const API = 'https://api.github.com';

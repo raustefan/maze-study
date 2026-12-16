@@ -1,10 +1,12 @@
-"""Plots one session of the maze study: top: the route walked while learning, per trial in the order played
-(with the pointing error of that trial); bottom: pointing error per trial in order and per view and route.
+"""Plots one session of the maze study: top: the way walked while learning, per trial in the order played, with
+that trial's landmarks (moving ones in colour) and its pointing error; bottom: pointing error per trial in order
+and per view.
 
     python tools/plot_results.py <folder or pointing csv> [--show]
 
 A folder (e.g. your clone of navigation-data/results) -> its newest complete session. Needs matplotlib
-(pip install matplotlib). Saves <session>_summary.png next to the csv. The maze comes from data/routes.json."""
+(pip install matplotlib). Saves <session>_summary.png next to the csv. The maze comes from data/maze.json, the
+landmark positions of every trial from the meta csv."""
 import csv
 import json
 import sys
@@ -14,7 +16,8 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle
 
 FIRST_PERSON, BIRD = "first-person", "bird"
-ROUTES = json.loads((Path(__file__).resolve().parents[1] / "data" / "routes.json").read_text(encoding="utf-8"))["routes"]
+MAZE = json.loads((Path(__file__).resolve().parents[1] / "data" / "maze.json").read_text(encoding="utf-8"))["geometry"]
+FIXED = {lm["kind"] for lm in MAZE["landmarks"]}
 CHANCE = 90.0  # mean absolute error when pointing at random
 
 INK, INK2, GRID = "#191919", "#666666", "#e4e4e4"
@@ -37,14 +40,23 @@ def newest_complete(folder):
     sys.exit(f"No complete session in {folder}")
 
 
-def draw_maze(ax, maze):
+def landmarks(text):
+    """meta csv column 'kind:x:y|kind:x:y|...' -> {kind: (x, y)}"""
+    out = {}
+    for part in filter(None, text.split("|")):
+        kind, x, y = part.split(":")
+        out[kind] = (float(x), float(y))
+    return out
+
+
+def draw_maze(ax, maze, where):
     for x0, y0, x1, y1 in maze["walls"]:
         ax.add_patch(Rectangle((x0, y0), x1 - x0, y1 - y0, color="#9a9a9a", lw=0))
-    for lm in maze["landmarks"]:
-        x, y = lm["position"]
-        ax.plot(x, y, "s", ms=9, color=INK, zorder=4)
-        ax.annotate(lm["name"], (x, y), xytext=(0, 8), textcoords="offset points",
-                    ha="center", fontsize=7.5, color=INK, zorder=5)
+    for kind, (x, y) in where.items():
+        color = INK if kind in FIXED else AQUA  # moving landmarks in colour
+        ax.plot(x, y, "s", ms=9, color=color, zorder=4)
+        ax.annotate(kind, (x, y), xytext=(0, 8), textcoords="offset points",
+                    ha="center", fontsize=7.5, color=color, zorder=5)
     ax.set_aspect("equal")
     ax.set_xlim(-maze["width"] / 2 - 0.5, maze["width"] / 2 + 0.5)
     ax.set_ylim(-maze["depth"] / 2 - 0.5, maze["depth"] / 2 + 0.5)
@@ -58,21 +70,23 @@ def mean(values):
 def main(pointing_path):
     answers = [t for t in read(pointing_path) if t["abs_error"] != ""]  # skipped questions have no answer
     path = read(pointing_path.with_name(pointing_path.name.replace("_pointing", "_path")))
-    mazes = {n: r["geometry"] for n, r in ROUTES.items()}
+    meta_path = pointing_path.with_name(pointing_path.name.replace("_pointing", "_meta"))
+    fixed = {lm["kind"]: tuple(lm["position"]) for lm in MAZE["landmarks"]}
+    where = {int(r["trial"]): landmarks(r["landmarks"]) for r in read(meta_path)} if meta_path.exists() else {}
     who = path[0]["participant"]
-    trials = []  # (trial number, mode, route) in the order played
+    trials = []  # (trial number, mode) in the order played
     for r in path:
-        key = (int(r["trial"]), r["mode"], r["route"])
+        key = (int(r["trial"]), r["mode"])
         if key not in trials:
             trials.append(key)
 
     fig = plt.figure(figsize=(18, 8), facecolor="white")
     gs = fig.add_gridspec(2, 6, height_ratios=[1, 0.85], hspace=0.45, wspace=0.12)
 
-    # Top: learning route per trial
-    for i, (number, mode, route) in enumerate(trials):
+    # Top: way walked while learning, per trial
+    for i, (number, mode) in enumerate(trials):
         ax = fig.add_subplot(gs[0, i])
-        draw_maze(ax, mazes[route])
+        draw_maze(ax, MAZE, where.get(number, fixed))
         learn = [r for r in path if int(r["trial"]) == number and r["phase"] == "learning"]
         if learn:
             xs, ys = [float(r["x"]) for r in learn], [float(r["y"]) for r in learn]
@@ -85,25 +99,25 @@ def main(pointing_path):
         else:
             total, explored = 0, "no learning data"
         err = mean([float(t["abs_error"]) for t in answers if int(t["trial"]) == number])
-        ax.set_title(f"Trial {number}: {LABELS[mode]}, route {route}\n{explored}, learning {total:.0f} s\n"
+        ax.set_title(f"Trial {number}: {LABELS[mode]}\n{explored}, learning {total:.0f} s\n"
                      f"mean pointing error {err:.0f}°", fontsize=9, color=INK, loc="left")
 
     # Bottom left: error per trial in the order played
     ax = fig.add_subplot(gs[1, :3])
-    for number, mode, route in trials:
+    for number, mode in trials:
         errs = [float(t["abs_error"]) for t in answers if int(t["trial"]) == number]
         ax.scatter([number] * len(errs), errs, s=14, color=COLORS[mode], alpha=0.35, zorder=3, lw=0)
         m = mean(errs)
         ax.plot(number, m, "o", ms=10, color=COLORS[mode], zorder=4)
         ax.annotate(f"{m:.0f}°", (number, m), xytext=(10, 0), textcoords="offset points", va="center",
                     fontsize=9, color=INK)
-    ax.plot([n for n, _, _ in trials],
-            [mean([float(t["abs_error"]) for t in answers if int(t["trial"]) == n]) for n, _, _ in trials],
+    ax.plot([n for n, _ in trials],
+            [mean([float(t["abs_error"]) for t in answers if int(t["trial"]) == n]) for n, _ in trials],
             color=INK2, lw=1, zorder=2)
     ax.axhline(CHANCE, color=INK2, lw=1, ls="--", zorder=1)
     ax.text(len(trials) + 0.4, CHANCE + 3, "chance (90°)", ha="right", fontsize=8, color=INK2)
-    ax.set_xticks([n for n, _, _ in trials])
-    ax.set_xticklabels([f"{n}\n{LABELS[m]}\nroute {r}" for n, m, r in trials], fontsize=8)
+    ax.set_xticks([n for n, _ in trials])
+    ax.set_xticklabels([f"{n}\n{LABELS[m]}" for n, m in trials], fontsize=8)
     ax.set_xlim(0.5, len(trials) + 0.5)
     ax.set_ylim(0, 185)
     ax.set_ylabel("absolute pointing error (°)", color=INK2, fontsize=9)
@@ -111,24 +125,18 @@ def main(pointing_path):
     ax.set_title("Pointing error per trial, in the order played (dots: single questions, big dot: mean)",
                  fontsize=10, color=INK, loc="left")
 
-    # Bottom right: mean error per view and route
+    # Bottom right: mean error per view
     ax = fig.add_subplot(gs[1, 3:])
-    routes = sorted({r for _, _, r in trials})
-    width = 0.38
-    for k, mode in enumerate((FIRST_PERSON, BIRD)):
-        for j, route in enumerate(routes):
-            m = mean([float(t["abs_error"]) for t in answers if t["mode"] == mode and t["route"] == route])
-            x = j + (k - 0.5) * width
-            ax.bar(x, m, width=width * 0.9, color=COLORS[mode], zorder=3, label=LABELS[mode] if j == 0 else None)
-            ax.text(x, m + 3, f"{m:.0f}°", ha="center", fontsize=8, color=INK)
     overall = {mode: mean([float(t["abs_error"]) for t in answers if t["mode"] == mode]) for mode in COLORS}
+    for k, (mode, m) in enumerate(overall.items()):
+        ax.bar(k, m, width=0.6, color=COLORS[mode], zorder=3)
+        ax.text(k, m + 3, f"{m:.0f}°", ha="center", fontsize=8, color=INK)
     ax.axhline(CHANCE, color=INK2, lw=1, ls="--", zorder=1)
-    ax.set_xticks(range(len(routes)))
-    ax.set_xticklabels([f"route {r}" for r in routes], fontsize=9)
+    ax.set_xticks(range(len(overall)))
+    ax.set_xticklabels([LABELS[m] for m in overall], fontsize=9)
     ax.set_ylim(0, 185)
     style(ax)
-    ax.legend(loc="upper right", fontsize=8, frameon=False)
-    ax.set_title("Mean error per view and route — overall: "
+    ax.set_title("Mean error per view — overall: "
                  + ", ".join(f"{LABELS[m]} {e:.1f}°" for m, e in overall.items()),
                  fontsize=10, color=INK, loc="left")
 

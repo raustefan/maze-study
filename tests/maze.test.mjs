@@ -1,18 +1,21 @@
-// The maze and the study plan. fixtures.json holds reference values from the former Python version of the study:
-// as long as the layouts and config are unchanged, the browser must give exactly the same sessions.
+// The maze and the study plan. fixtures.json holds reference values from the former Python version of the study
+// for the floor plan (with all landmarks where layouts/maze.txt puts them): as long as it and the config are
+// unchanged, the geometry must be exactly the same.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import * as config from '../src/config.js';
-import { buildRoutes } from '../tools/build-routes.mjs';
-import { bearing, checkLayout, compass, Maze, segmentHitsRect } from '../src/maze.js';
-import { loadRoutes, planTest, planTrials } from '../src/plan.js';
+import { buildMaze } from '../tools/build-maze.mjs';
+import { bearing, checkLayout, compass, LANDMARKS, Maze, parseLayout, segmentHitsRect } from '../src/maze.js';
+import { Arranger, loadMaze, planTest, planTrials } from '../src/plan.js';
 import { PyRandom } from '../src/rng.js';
 
 const fixtures = JSON.parse(readFileSync(new URL('./fixtures.json', import.meta.url)));
-const routesJson = JSON.parse(readFileSync(new URL('../data/routes.json', import.meta.url)));
-const routes = loadRoutes(routesJson);
+const mazeJson = JSON.parse(readFileSync(new URL('../data/maze.json', import.meta.url)));
+const layout = parseLayout(readFileSync(new URL('../layouts/maze.txt', import.meta.url), 'utf8'));
+const maze = loadMaze(mazeJson);
+const arranger = new Arranger(maze);
 const close = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} != ${b}`);
 const closeDeep = (a, b, msg = '') => {
   if (Array.isArray(b)) {
@@ -22,60 +25,76 @@ const closeDeep = (a, b, msg = '') => {
   else assert.deepEqual(a, b, msg);
 };
 
-const unchanged = JSON.stringify(Object.fromEntries([...routes].map(([n, r]) => [n, r.maze.grid]))) === JSON.stringify(fixtures.grids)
+const unchanged = JSON.stringify(layout) === JSON.stringify(fixtures.grids['1'])
   && Object.entries(fixtures.config).every(([key, value]) => JSON.stringify(config[key]) === JSON.stringify(value));
-const reference = { skip: unchanged ? false : 'layouts or config changed since the Python reference' };
+const reference = { skip: unchanged ? false : 'floor plan or config changed since the Python reference' };
 
-test('data/routes.json is up to date (else: node tools/build-routes.mjs)', () => {
-  assert.deepEqual(buildRoutes(), routesJson);
+test('data/maze.json is up to date (else: node tools/build-maze.mjs)', () => {
+  assert.deepEqual(buildMaze(), mazeJson);
 });
 
-for (const [n, want] of Object.entries(fixtures.mazes)) {
-  test(`route ${n}: walls, cells, landmarks, line of sight as in Python`, reference, () => {
-    const { maze } = routes.get(Number(n));
-    close(maze.width, want.width, 'width');
-    close(maze.depth, want.depth, 'depth');
-    closeDeep(maze.start(), want.start, 'start');
-    closeDeep(maze.walls(), want.walls, 'walls');
-    for (const side of ['north', 'east', 'south', 'west']) closeDeep(maze.border()[side], want.border[side], side);
-    const cells = maze.cells();
-    closeDeep(cells, want.cells, 'cells');
-    closeDeep(maze.landmarks(), want.landmarks, 'landmarks');
-    closeDeep(maze.testPoints(), want.test_points, 'test points');
-    for (const s of want.seen) assert.deepEqual(maze.seenCells(s.from, cells), s.cells, `seen from ${s.from}`);
-    for (const v of want.visible) assert.equal(maze.visible(v.p, v.q), v.visible);
-  });
-}
+test('walls, cells, landmarks, line of sight as in Python', reference, () => {
+  const want = fixtures.mazes['1'];
+  const full = new Maze(layout);
+  close(full.width, want.width, 'width');
+  close(full.depth, want.depth, 'depth');
+  closeDeep(full.start(), want.start, 'start');
+  closeDeep(full.walls(), want.walls, 'walls');
+  for (const side of ['north', 'east', 'south', 'west']) closeDeep(full.border()[side], want.border[side], side);
+  const cells = full.cells();
+  closeDeep(cells, want.cells, 'cells');
+  closeDeep(full.landmarks(), want.landmarks, 'landmarks');
+  closeDeep(full.testPoints(), want.test_points, 'test points');
+  for (const s of want.seen) assert.deepEqual(full.seenCells(s.from, cells), s.cells, `seen from ${s.from}`);
+  for (const v of want.visible) assert.equal(full.visible(v.p, v.q), v.visible);
+});
 
-for (const [pid, want] of Object.entries(fixtures.sessions)) {
-  test(`participant ${pid}: same trial order and test plan as the Python version`, reference, async () => {
-    const rng = await PyRandom.fromString(pid);
-    const trials = planTrials(rng, [...routes.keys()]);
-    assert.deepEqual(trials, want.trials);
-    trials.forEach(([, route], i) => {
-      const plan = planTest(routes.get(route), rng);
-      assert.equal(plan.length, want.tests[i].length);
-      plan.forEach((p, k) => {
-        const w = want.tests[i][k];
-        assert.equal(p.number, w.number);
-        closeDeep(p.position, w.position, 'position');
-        close(p.heading, w.heading, 'heading');
-        assert.deepEqual(p.targets.map(([kind]) => kind), w.targets);
-        assert.deepEqual(p.near, w.near);
-      });
-    });
-  });
-}
+test('trials: every view TRIALS_PER_MODE times', async () => {
+  const trials = planTrials(await PyRandom.fromString('MU29NA'));
+  assert.equal(trials.length, config.MODES.length * config.TRIALS_PER_MODE);
+  for (const mode of config.MODES) assert.equal(trials.filter((m) => m === mode).length, config.TRIALS_PER_MODE);
+});
 
-test('the asked landmarks are never visible from the test point (bird circle or line of sight)', () => {
-  for (const [, { maze, points }] of routes) {
-    const positions = Object.fromEntries(maze.landmarks().map(([k, p]) => [k, p]));
-    for (const [number, point] of maze.testPoints()) {
-      for (const kind of points.get(number).targets) {
-        assert.ok(!maze.seesLandmark(point, positions[kind]), `${kind} visible from point ${number}`);
+test('arrangements: fixed landmarks stay, moving ones on free spots, apart, hidden enough', () => {
+  const fixed = Object.fromEntries(maze.landmarks().map(([kind, pos]) => [kind, pos]));
+  const spots = arranger.spots.map((s) => JSON.stringify(s.cell));
+  const layouts = new Set();
+  const rng = new PyRandom(7);
+  for (let i = 0; i < 40; i++) {
+    const m = arranger.arrange(rng);
+    checkLayout(m.grid);
+    const where = Object.fromEntries(m.landmarks().map(([kind, pos]) => [kind, pos]));
+    assert.deepEqual(Object.keys(where).sort(), [...config.FIXED_LANDMARKS, ...config.MOVING_LANDMARKS].sort());
+    for (const kind of config.FIXED_LANDMARKS) assert.deepEqual(where[kind], fixed[kind], kind);
+    const cells = m.find(Object.keys(LANDMARKS).join('')).filter(([ch]) => config.MOVING_LANDMARKS.includes(LANDMARKS[ch]));
+    for (const [, r, c] of cells) assert.ok(spots.includes(JSON.stringify([r, c])), `spot ${r},${c}`);
+    cells.forEach(([, r0, c0], k) => cells.slice(k + 1).forEach(([, r1, c1]) => {
+      assert.ok(Math.abs(r0 - r1) + Math.abs(c0 - c1) > 2, 'two moving landmarks side by side');
+    }));
+    const plan = planTest(m, rng);
+    assert.equal(plan.length, config.TEST_POINTS.length);
+    for (const p of plan) {
+      assert.ok(p.targets.length >= config.MIN_TARGETS_PER_POINT, `point ${p.number}: ${p.targets.length} asked`);
+      for (const [kind, pos] of p.targets) {
+        assert.ok(config.MOVING_LANDMARKS.includes(kind), `${kind} is fixed`);
+        assert.ok(!p.near.includes(kind) && !m.seesLandmark(p.position, pos), `${kind} visible from ${p.number}`);
       }
     }
+    layouts.add(m.grid.join(''));
   }
+  assert.ok(layouts.size > 30, `only ${layouts.size} different arrangements`);
+});
+
+test('same participant, same session', async () => {
+  const session = async () => {
+    const rng = await PyRandom.fromString('MU29NA');
+    const trials = planTrials(rng);
+    return trials.map((mode) => {
+      const m = arranger.arrange(rng);
+      return [mode, m.grid, planTest(m, rng)];
+    });
+  };
+  assert.deepEqual(await session(), await session());
 });
 
 test('directions, line of sight, size, broken floor plans', () => {

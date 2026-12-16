@@ -1,11 +1,12 @@
 // Study flow (within-subject): first a practice in a small maze (not saved), then
-// 6 trials = 3 routes x 2 views in random order.
+// 6 trials = 2 views x 3 in random order, all in the same maze. The fixed landmarks stay in place; the moving ones
+// stand somewhere else in every trial (plan.js), and only they are asked.
 // Every trial: free exploration (learning), then the pointing test (turning only, no walking), then the debrief
 // questions. Data: path, pointing, meta and debrief CSVs, uploaded after every trial (the questionnaire and the
 // consent form were uploaded before, see intro.js).
 import {
   BIRD, EXTRA_LEARNING_TIME, LEARNING_REQUIRED, LOG_INTERVAL, PRACTICE, PRACTICE_EXTRA_TIME, PRACTICE_HEADING,
-  PRACTICE_MODES, PRACTICE_ROUTE,
+  PRACTICE_MODES,
 } from './config.js';
 import { language, t } from './i18n.js';
 import { debriefForm, el } from './intro.js';
@@ -23,7 +24,7 @@ const GREEN = '#59d98e';
 const GOLD = '#ffcc33';
 
 export class Study {
-  /** app: {player, world, routes, ui, pictures, practice, practicePictures, setTrial(mode, route), mode, paused,
+  /** app: {player, world, arranger, ui, pictures, practice, practicePictures, setTrial(mode, maze), mode, paused,
    * onDone()} */
   /** recorder: {participant, session, logs, uploader} from main.js. test: nothing is uploaded. */
   constructor(app, { recorder, rng, debug, test = false }) {
@@ -32,7 +33,8 @@ export class Study {
     this.player = app.player;
     this.ui = app.ui;
     this.pictures = app.pictures; // mode -> {kind: url}
-    this.trials = planTrials(rng, [...app.routes.keys()]);
+    this.trials = planTrials(rng); // [mode, ...]
+    this.trialMaze = null; // this trial's landmark arrangement
     this.trialIndex = -1;
     this.points = [];
     this.cells = [];
@@ -58,7 +60,7 @@ export class Study {
     this.meta = recorder.logs.meta;
     this.debrief = recorder.logs.debrief;
     this.uploader = recorder.uploader;
-    console.info('Trial order:', this.trials.map(([m, r]) => `${m} route ${r}`).join(', '));
+    console.info('Trial order:', this.trials.join(', '));
     if (PRACTICE && app.practice && PRACTICE_MODES.length) this.nextPractice();
     else this.nextTrial();
   }
@@ -154,7 +156,7 @@ export class Study {
     if (this.practiceIndex >= PRACTICE_MODES.length) return this.endPractice();
     this.practicing = true;
     this.phase = 'break';
-    this.app.setTrial(PRACTICE_MODES[this.practiceIndex], PRACTICE_ROUTE);
+    this.app.setTrial(PRACTICE_MODES[this.practiceIndex], this.app.practice);
     const maze = this.maze;
     this.points = maze.testPoints().map(([number, position]) => ({
       number, position, heading: PRACTICE_HEADING, targets: maze.landmarks().map(([kind, pos]) => [kind, pos]), near: [],
@@ -178,9 +180,9 @@ export class Study {
     this.phase = 'break';
     this.trialIndex++;
     if (this.trialIndex >= this.trials.length) return this.finish();
-    const [mode, route] = this.trial;
-    this.app.setTrial(mode, route);
-    this.points = planTest(this.app.routes.get(route), this.rng);
+    this.trialMaze = this.app.arranger.arrange(this.rng);
+    this.app.setTrial(this.trial, this.trialMaze);
+    this.points = planTest(this.trialMaze, this.rng);
     this.pointIndex = -1;
     this.showLearningScreen('');
   }
@@ -269,7 +271,7 @@ export class Study {
     if (this.practicing) return this.answerPractice(skipped);
     const { number, heading: startHeading, near } = this.points[this.pointIndex];
     const [kind, target] = this.question;
-    const [mode, route] = this.trial;
+    const mode = this.trial;
     const [x, y] = this.player.pos;
     const correct = bearing([x, y], target);
     let pointed = '';
@@ -281,8 +283,8 @@ export class Study {
       absError = Math.abs(error);
     }
     this.questionCount++;
-    this.answers.write(this.participant, int(this.trialIndex + 1), mode, int(route), int(this.questionCount), int(number),
-      kind, NAMES[kind], compass(startHeading), x, y, pointed, correct, error, absError, this.answerTime, near.join('|'));
+    this.answers.write(this.participant, int(this.trialIndex + 1), mode, int(this.questionCount), int(number),
+      kind, NAMES[kind], target[0], target[1], compass(startHeading), x, y, pointed, correct, error, absError, this.answerTime, near.join('|'));
     this.event(`${skipped ? 'skip' : 'answer'}_${kind}`);
     this.question = null;
     this.ui.show(this.ui.picture, false);
@@ -314,10 +316,10 @@ export class Study {
     this.ui.show(this.ui.prompt, false);
     this.form = true;
     this.app.releaseMouse();
-    const [mode, route] = this.trial;
+    const mode = this.trial;
     const form = debriefForm(DEBRIEF[language()], (a) => {
       const v = (x) => (x === null ? '' : int(x));
-      this.debrief.write(this.participant, this.session, int(this.trialIndex + 1), mode, int(route), v(a.layout),
+      this.debrief.write(this.participant, this.session, int(this.trialIndex + 1), mode, v(a.layout),
         v(a.pointing), v(a.confidence), a.strategies, a.comments);
       if (!this.test) this.uploader.uploadAll();
       this.form = false;
@@ -336,12 +338,14 @@ export class Study {
 
   /** After every trial: one meta row, then save everything written so far. */
   endTrial() {
-    const [mode, route] = this.trial;
     const { mean, low, frames } = this.frames.summary();
     const env = environment();
-    this.meta.write(this.participant, this.session, int(this.trialIndex + 1), mode, int(route), mean, low, int(frames),
+    // Where every landmark stood in this trial: kind:x:y|kind:x:y|...
+    const landmarks = this.trialMaze.landmarks().map(([kind, [x, y]]) => `${kind}:${x.toFixed(3)}:${y.toFixed(3)}`)
+      .join('|');
+    this.meta.write(this.participant, this.session, int(this.trialIndex + 1), this.trial, mean, low, int(frames),
       int(innerWidth), int(innerHeight), int(screen.width), int(screen.height), devicePixelRatio, env.pointer,
-      env.browser, env.os);
+      env.browser, env.os, landmarks);
     if (!this.test) this.uploader.uploadAll();
   }
 
@@ -429,10 +433,10 @@ export class Study {
   logPosition(event) {
     if (this.trialIndex < 0) return;
     const index = Math.min(this.trialIndex, this.trials.length - 1); // "end" comes after the last trial
-    const [mode, route] = this.trials[index];
+    const mode = this.trials[index];
     const point = this.phase === 'test' && this.pointIndex >= 0 && this.pointIndex < this.points.length
       ? int(this.points[this.pointIndex].number) : '';
-    this.path.write(this.participant, int(index + 1), mode, int(route), this.time, this.phase, point,
+    this.path.write(this.participant, int(index + 1), mode, this.time, this.phase, point,
       this.player.pos[0], this.player.pos[1], compass(this.player.heading), this.explored, event);
   }
 }

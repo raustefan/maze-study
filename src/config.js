@@ -1,4 +1,4 @@
-// All tuning values in one place. After changing maze or study values: node tools/build-routes.mjs, then npm test.
+// All tuning values in one place. After changing maze or study values: node tools/build-maze.mjs, then npm test.
 
 // Maze
 export const CELL_SIZE = 4.5;          // m, width of a corridor
@@ -19,10 +19,14 @@ export const MODES = [FIRST_PERSON, BIRD];
 export const BIRD_VIEW_RADIUS = 7.0;   // m, how far you can see around you in the bird's-eye view
 export const BIRD_CAMERA_HEIGHT = 20.0;
 
-// Study flow
-export const NO_ROUTE_TWICE_IN_A_ROW = true;
+// Study flow: one maze. Every trial the fixed landmarks stay where layouts/maze.txt puts them; the moving ones are
+// placed at random spots (a new arrangement every trial). Only the moving ones are asked in the test.
+export const TRIALS_PER_MODE = 3;      // 2 views x 3 = 6 trials, in random order
+export const FIXED_LANDMARKS = ['tree', 'obelisk', 'lamp'];
+export const MOVING_LANDMARKS = ['fountain', 'bench', 'planter', 'statue'];
 export const TEST_POINTS = [1, 3, 5];  // null = all of them
-export const TARGETS_PER_POINT = 3;
+export const TARGETS_PER_POINT = 3;    // moving landmarks asked per test point (never one you can see from there)
+export const MIN_TARGETS_PER_POINT = 2; // the random arrangement hides at least this many from every test point
 export const LEARNING_REQUIRED = 0.9;     // share of the maze to see before the ring is full (0.9: 33 of 36 cells; dead-end
                                        // corners may stay unvisited)
 export const EXTRA_LEARNING_TIME = 300.0; // s
@@ -33,11 +37,10 @@ export const TEST_MOVE_RADIUS = 4.5;   // m, area around a test point checked fo
                                        // asked there). You can't walk in the test, only turn: this is a safety margin.
 export const TEST_RANDOM_ORDER = true;
 export const PRACTICE = true;          // a small practice maze with two landmarks before the first trial (not saved)
-export const PRACTICE_ROUTE = 'practice';
 export const PRACTICE_MODES = [FIRST_PERSON]; // views to practise in, e.g. [FIRST_PERSON, BIRD]
 export const PRACTICE_EXTRA_TIME = 20.0; // s, after the practice maze is fully explored
 export const PRACTICE_HEADING = 90;    // degrees, facing direction at the practice test point
-// Floor plan as in layouts/route_*.txt. W well, G flag (practice only), 1 the test point.
+// Floor plan as in layouts/maze.txt. W well, G flag (practice only), 1 the test point.
 export const PRACTICE_LAYOUT = [
   '#########',
   '#W..#...#',

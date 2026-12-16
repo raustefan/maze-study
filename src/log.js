@@ -2,18 +2,20 @@
 // to /api/upload after every trial, with retries. If uploading fails, the files can be downloaded instead.
 import { UPLOAD_RETRIES, UPLOAD_URL } from './config.js';
 
-export const POINTING_COLUMNS = ['participant', 'trial', 'mode', 'route', 'question', 'point', 'landmark',
-  'landmark_name', 'start_heading', 'x', 'y', 'pointed', 'correct', 'error', 'abs_error', 'rt', 'visible_landmarks'];
-export const PATH_COLUMNS = ['participant', 'trial', 'mode', 'route', 'time', 'phase', 'point', 'x', 'y', 'heading',
+// target_x, target_y: where the asked landmark stood in this trial.
+export const POINTING_COLUMNS = ['participant', 'trial', 'mode', 'question', 'point', 'landmark',
+  'landmark_name', 'target_x', 'target_y', 'start_heading', 'x', 'y', 'pointed', 'correct', 'error', 'abs_error', 'rt', 'visible_landmarks'];
+export const PATH_COLUMNS = ['participant', 'trial', 'mode', 'time', 'phase', 'point', 'x', 'y', 'heading',
   'explored', 'event'];
-export const META_COLUMNS = ['participant', 'session', 'trial', 'mode', 'route', 'fps_mean', 'fps_low', 'frames',
-  'window_w', 'window_h', 'screen_w', 'screen_h', 'pixel_ratio', 'pointer', 'browser', 'os'];
+// landmarks: where every landmark stood in this trial, kind:x:y|kind:x:y|...
+export const META_COLUMNS = ['participant', 'session', 'trial', 'mode', 'fps_mean', 'fps_low', 'frames',
+  'window_w', 'window_h', 'screen_w', 'screen_h', 'pixel_ratio', 'pointer', 'browser', 'os', 'landmarks'];
 // SBSOD: sbsod_1..15 as answered (1 = strongly agree … 7 = strongly disagree), sbsod_score = mean after reversing
 // items 1, 3, 4, 5, 7, 9, 14 (1 = poor … 7 = good sense of direction).
 export const QUESTIONNAIRE_COLUMNS = ['participant', 'session', 'language', 'age', 'gender', 'profession',
   ...Array.from({ length: 15 }, (_, i) => `sbsod_${i + 1}`), 'sbsod_answered', 'sbsod_score'];
 // Debrief after every trial: difficulties 1 = very easy … 5 = very hard, confidence 1 = least … 7 = most.
-export const DEBRIEF_COLUMNS = ['participant', 'session', 'trial', 'mode', 'route', 'layout_difficulty',
+export const DEBRIEF_COLUMNS = ['participant', 'session', 'trial', 'mode', 'layout_difficulty',
   'pointing_difficulty', 'confidence', 'strategies', 'comments'];
 
 /** An integer column value: written as is (Python ints), all other numbers with 3 decimals (Python floats). */

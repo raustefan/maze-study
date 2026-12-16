@@ -1,12 +1,11 @@
-// The 3D scene: floor, landmarks (the same on every route), the walls of the current route, sky, light, fog,
-// player marker.
+// The 3D scene: floor, landmarks (rebuilt for every trial's arrangement), the walls, sky, light, fog, player marker.
 //
 // Everything is built in maze coordinates (x = east, y = north, z = up, metres) inside `root`,
 // which is turned so that three.js's y is up: maze (x, y, z) -> three.js (x, z, -y).
 import * as THREE from 'three';
 
 import {
-  AMBIENT, BORDER_COLORS, HAZE, HEAD_LIGHT, LIGHT_COLOR, PRACTICE_ROUTE, SKY_HORIZON, SKY_ZENITH, TOP_LIGHT, VIEW_DISTANCE, WALL_HEIGHT,
+  AMBIENT, BORDER_COLORS, HAZE, HEAD_LIGHT, LIGHT_COLOR, SKY_HORIZON, SKY_ZENITH, TOP_LIGHT, VIEW_DISTANCE, WALL_HEIGHT,
   WALL_THICKNESS,
 } from './config.js';
 
@@ -233,12 +232,11 @@ export function addHeadLight(camera) {
 // ---------- World ----------
 
 export class World {
-  /** practice: Maze of the practice route, or null. */
-  constructor(scene, textures, routes, practice = null) {
+  /** maze: the study maze with a landmark arrangement; practice: the practice maze, or null. */
+  constructor(scene, textures, maze, practice = null) {
     usePandaFog();
     this.scene = scene;
     this.textures = textures;
-    this.routes = routes; // Map: number -> {maze, points}
     this.practice = practice;
     this.materials = new Map();
     this.root = new THREE.Group();
@@ -261,21 +259,16 @@ export class World {
     topLight.position.set(0, 1, 0);
     scene.add(topLight, topLight.target);
 
-    this.colliders = []; // {lo: [x, y, z], hi: [x, y, z]}; the active set's and the walls of the current route
-    // Floor and landmarks: one set for the study routes (the same on every route), one for the practice maze.
-    this.mainSet = this.build(routes.values().next().value.maze);
+    this.colliders = []; // {lo: [x, y, z], hi: [x, y, z]}; the active set's and the walls of the current maze
+    // Floor and landmarks: one set for the study maze (built again when the landmarks move), one for the practice.
+    this.mainSet = this.build(maze);
     this.practiceSet = practice ? this.build(practice) : null;
-    this.landmarkNodes = this.mainSet.landmarkNodes; // kind -> {node, height}
     this.wallsNode = null;
-    this.setRoute(routes.keys().next().value);
+    this.setMaze(maze);
     this.markerNode = this.makeMarker();
   }
 
-  get isPractice() { return this.route === PRACTICE_ROUTE; }
-
-  get maze() {
-    return this.isPractice ? this.practice : this.routes.get(this.route).maze;
-  }
+  get isPractice() { return this.maze === this.practice; }
 
   /** Floor, outside and landmarks of a maze in their own group, with their own colliders. */
   build(maze) {
@@ -300,13 +293,17 @@ export class World {
       landmarkNodes.set(kind, { node, height });
     }
     this.colliders = saved;
-    return { group, floor, outside, landmarkNodes, colliders };
+    return { maze, group, floor, outside, landmarkNodes, colliders };
   }
 
-  /** number: a route number, or PRACTICE_ROUTE. */
-  setRoute(number) {
-    this.route = number;
-    const maze = this.maze;
+  /** maze: the study maze with this trial's landmarks, or the practice maze. */
+  setMaze(maze) {
+    if (maze !== this.practice && maze !== this.mainSet.maze) { // the landmarks moved: build the set again
+      this.root.remove(this.mainSet.group);
+      this.mainSet.group.traverse((o) => o.geometry?.dispose());
+      this.mainSet = this.build(maze);
+    }
+    this.maze = maze;
     const set = this.isPractice ? this.practiceSet : this.mainSet;
     this.mainSet.group.visible = set === this.mainSet;
     if (this.practiceSet) this.practiceSet.group.visible = set === this.practiceSet;

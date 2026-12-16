@@ -1,11 +1,11 @@
-; Floor plan of route 1. Top of the text = north.
-; The three routes (route_1..3.txt) differ only in a few inner walls: border, start, landmarks and
-; test points must stay in the same places (checked by tools/build-routes.mjs and at startup).
+; Floor plan of the study maze (the same in every trial). Top of the text = north.
 ;   #  wall        .  corridor    S  start (facing direction: START_HEADING in src/config.js)
 ;   Landmarks:  F fountain   M statue   T tree   B bench   O obelisk   L street lamp   P flower tub
+;        Only FIXED_LANDMARKS (src/config.js) stand where they are here. The letters of MOVING_LANDMARKS
+;        are ignored: those are placed at random spots in every trial (see src/plan.js).
 ;   1-9  test points: where you are teleported to in the test (in random order).
-;        Asked are landmarks you can't see from there (TARGETS_PER_POINT of them).
-;        After any change: node tools/build-routes.mjs (prints which ones are asked), then npm test
+;        Asked are moving landmarks you can't see from there (TARGETS_PER_POINT of them).
+;        After any change: node tools/build-maze.mjs (prints where moving landmarks can go), then npm test
 ; Odd rows/columns are corridors (CELL_SIZE wide), even ones are walls (WALL_THICKNESS thick),
 ; see src/config.js. The border must be closed: no entrance and no exit.
 ; Walls only guide the way: every wall must be joined to the border (no free-standing walls). Landmarks stand in the middle of their spot.

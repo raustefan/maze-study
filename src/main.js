@@ -13,7 +13,7 @@ import {
 } from './log.js';
 import { checkLayout, Maze } from './maze.js';
 import { captureLandmarks } from './pictures.js';
-import { loadRoutes } from './plan.js';
+import { Arranger, loadMaze } from './plan.js';
 import { Player } from './player.js';
 import { PyRandom } from './rng.js';
 import { Study } from './study.js';
@@ -73,7 +73,8 @@ if (debug && location.hash.includes('autostart')) { // local smoke test: no intr
 async function start({ recorder, test = false }) {
   // same ID -> same order; a test run gets a fresh order each time
   const rng = await PyRandom.fromString(test ? `test-${recorder.session}-${Math.random()}` : recorder.participant);
-  const routes = loadRoutes(await (await fetch('data/routes.json')).json());
+  const arranger = new Arranger(loadMaze(await (await fetch('data/maze.json')).json()));
+  const first = arranger.arrange(new PyRandom(0)); // until the first trial (and for the landmark pictures)
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -88,7 +89,7 @@ async function start({ recorder, test = false }) {
     checkLayout(PRACTICE_LAYOUT);
     practice = new Maze(PRACTICE_LAYOUT);
   }
-  const world = new World(scene, textures, routes, practice);
+  const world = new World(scene, textures, first, practice);
 
   const perspective = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, VIEW_DISTANCE); // near: depth precision
   perspective.rotation.order = 'YXZ';
@@ -125,9 +126,10 @@ async function start({ recorder, test = false }) {
   const player = new Player(view, world.colliders, input, world.maze.start(), START_HEADING);
 
   const app = {
-    world, routes, ui, player, pictures, practice, practicePictures, mode: FIRST_PERSON, paused: false, done: false,
-    setTrial(mode, route) {
-      world.setRoute(route);
+    world, arranger, ui, player, pictures, practice, practicePictures, mode: FIRST_PERSON, paused: false, done: false,
+    /** maze: an arrangement from arranger.arrange(), or the practice maze. */
+    setTrial(mode, maze) {
+      world.setMaze(maze);
       player.start = world.maze.start();
       app.mode = mode;
       const isBird = mode === BIRD;
@@ -278,7 +280,7 @@ async function start({ recorder, test = false }) {
   document.getElementById('quit-withdraw').textContent = t('quitWithdraw');
   document.getElementById('quit-back').textContent = t('back');
   relock.textContent = t('relock');
-  app.setTrial(FIRST_PERSON, routes.keys().next().value);
+  app.setTrial(FIRST_PERSON, first);
   study = new Study(app, { recorder, rng, debug, test });
   ui.show(ui.hud);
   if (debug) window.study = study; // for checks in the browser console

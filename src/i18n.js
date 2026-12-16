@@ -131,10 +131,11 @@ const STRINGS = {
       + 'If the mouse is released (Esc), click into the window to go on.\n\n',
     practiceDone: (contact, n) => 'Practice done!\n\nIf you could walk, look around and point, everything works. '
       + `If something did not work, please tell ${contact} before you go on.\n\n`
-      + `How the study works: there are ${n} trials, each in a different maze with the same landmarks. `
+      + `How the study works: there are ${n} trials, all in the same maze. Some landmarks always stay in the same `
+      + 'place. The others stand somewhere new in every trial. '
       + 'Some trials are in the first-person view, some in the bird\'s-eye view (a map from above, north up, '
       + 'with only a small circle around you visible).\n\n'
-      + '1. Learning: explore the maze freely and remember where the landmarks are.\n'
+      + '1. Learning: explore the maze freely and remember where the landmarks are in this trial.\n'
       + '2. Test: you are taken to a few places in the maze. There you can only turn, not walk. You see a picture of '
       + 'a landmark: turn to face exactly towards it, in a straight line through the walls, and click.\n'
       + '3. After every trial you answer a few short questions.\n\n'
@@ -303,10 +304,12 @@ const STRINGS = {
       + 'Wenn die Maus freigegeben wird (Esc), klicken Sie in das Fenster, um weiterzumachen.\n\n',
     practiceDone: (contact, n) => 'Übung geschafft!\n\nWenn Sie gehen, sich umsehen und zeigen konnten, funktioniert '
       + `alles. Falls etwas nicht funktioniert hat, melden Sie sich bitte bei ${contact}, bevor Sie weitermachen.\n\n`
-      + `So läuft die Studie ab: Es gibt ${n} Durchgänge, jeder in einem anderen Labyrinth mit denselben `
-      + 'Orientierungspunkten. Manche Durchgänge sind in der Ich-Perspektive, manche in der Vogelperspektive (eine '
+      + `So läuft die Studie ab: Es gibt ${n} Durchgänge, alle im selben Labyrinth. Manche Orientierungspunkte `
+      + 'stehen immer am selben Ort. Die anderen stehen in jedem Durchgang woanders. '
+      + 'Manche Durchgänge sind in der Ich-Perspektive, manche in der Vogelperspektive (eine '
       + 'Karte von oben, Norden oben; nur ein kleiner Kreis um Sie herum ist sichtbar).\n\n'
-      + '1. Lernen: Erkunden Sie das Labyrinth frei und merken Sie sich, wo die Orientierungspunkte stehen.\n'
+      + '1. Lernen: Erkunden Sie das Labyrinth frei und merken Sie sich, wo die Orientierungspunkte in diesem '
+      + 'Durchgang stehen.\n'
       + '2. Test: Sie werden an einige Orte im Labyrinth gebracht. Dort können Sie sich nur drehen, nicht gehen. Sie '
       + 'sehen ein Bild eines Orientierungspunkts: Drehen Sie sich genau in seine Richtung, in gerader Linie durch '
       + 'die Wände, und klicken Sie.\n'

@@ -4,7 +4,7 @@
 import {
   BIRD_VIEW_RADIUS, CELL_SIZE, EXPLORE_DISTANCE, PLAYER_RADIUS, TEST_MOVE_RADIUS, WALL_THICKNESS,
 } from './config.js';
-import { pmod, PyRandom } from './rng.js';
+import { pmod } from './rng.js';
 
 export const WALL = '#';
 export const FLOOR = '.';
@@ -93,23 +93,6 @@ export function checkLayout(grid) {
   }
 }
 
-export function checkRoutes(grids) {
-  const first = grids[0];
-  const marks = START + Object.keys(LANDMARKS).join('') + TEST_POINT_CHARS;
-  grids.slice(1).forEach((grid, i) => {
-    const n = i + 2;
-    if (grid.length !== first.length || grid[0].length !== first[0].length) throw new Error(`Route ${n} has a different size than route 1.`);
-    grid.forEach((row, r) => [...row].forEach((ch, c) => {
-      if ((marks.includes(ch) || marks.includes(first[r][c])) && ch !== first[r][c]) {
-        throw new Error(`Route ${n}: start, landmarks and test points must be where they are on route 1 (row ${r}, column ${c}).`);
-      }
-    }));
-    const a = JSON.stringify(new Maze(first).landmarks().sort());
-    const b = JSON.stringify(new Maze(grid).landmarks().sort());
-    if (a !== b) throw new Error(`Route ${n}: a landmark faces another way than on route 1.`);
-  });
-}
-
 /** Does the segment p-q cross the rectangle [x0, y0, x1, y1], grown by pad? */
 export function segmentHitsRect(p, q, rect, pad = 0) {
   let t0 = 0;
@@ -168,6 +151,18 @@ export class Maze {
     const found = [];
     this.grid.forEach((row, r) => [...row].forEach((ch, c) => chars.includes(ch) && found.push([ch, r, c])));
     return found;
+  }
+
+  /** A copy with the landmarks `kinds` taken out and those in `cells` ({kind: [row, column]}) put there. */
+  withLandmarks(cells = {}, kinds = Object.keys(cells)) {
+    const letter = Object.fromEntries(Object.entries(LANDMARKS).map(([ch, kind]) => [kind, ch]));
+    const remove = new Set(kinds.map((kind) => letter[kind]));
+    const grid = this.grid.map((row) => [...row].map((ch) => (remove.has(ch) ? FLOOR : ch)));
+    for (const [kind, [r, c]] of Object.entries(cells)) {
+      if (grid[r][c] !== FLOOR) throw new Error(`${kind}: row ${r}, column ${c} is not free corridor.`);
+      grid[r][c] = letter[kind];
+    }
+    return new Maze(grid.map((row) => row.join('')));
   }
 
   start() {
@@ -241,14 +236,6 @@ export class Maze {
   nearLandmarks(point) {
     const spots = this.reachable(point);
     return this.landmarks().filter(([, pos]) => spots.some((s) => this.seesLandmark(s, pos))).map(([kind]) => kind).sort();
-  }
-
-  /** The `count` landmarks asked at test point `number`: drawn from those you can't see, with the point number
-   * as seed, so they are the same for every participant. */
-  testTargets(number, point, count) {
-    const near = this.nearLandmarks(point);
-    const asked = this.landmarks().map(([kind]) => kind).filter((kind) => !near.includes(kind)).sort();
-    return new PyRandom(number).sample(asked, Math.min(count, asked.length));
   }
 
   /** Visible from p: within the bird's-eye circle or in line of sight (an edge peeking out is enough). */

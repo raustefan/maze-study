@@ -1,8 +1,9 @@
 # maze-study
 
 A browser-based navigation study (three.js on Vercel). Participants explore a small closed maze with 7 landmarks,
-then point towards landmarks they can't see. 3 routes × 2 views (first person, bird's-eye) = 6 trials in random
-order.
+then point towards landmarks they can't see. One maze, 2 views (first person, bird's-eye) × 3 = 6 trials in
+random order. 3 landmarks always stay in place; the other 4 stand somewhere new in every trial, and only those are
+asked.
 
 - **Study:** https://maze-study-rho.vercel.app. Send each participant `…/?code=<STUDY_CODE>` (without it, they
   type the study code on the participant-code page).
@@ -41,18 +42,22 @@ nothing is uploaded.
 
 ## Study design
 
-- **Routes:** three floor plans ([`layouts/`](layouts)) with the same border, start, landmarks and test
-  points; a few inner walls differ. The outer walls are painted per side (north blue, east yellow, south red,
-  west green). There is no sun and there are no shadows.
+- **Maze:** one floor plan ([`layouts/maze.txt`](layouts/maze.txt)), the same in every trial. The outer walls are
+  painted per side (north blue, east yellow, south red, west green). There is no sun and there are no shadows.
+- **Landmarks:** *fixed* ones (tree, obelisk, street lamp) always stand where the floor plan puts them. The
+  *moving* ones (fountain, bench, flower tub, statue) are placed at random corridor cells in every trial: not on or
+  next to the start, a test point or a fixed landmark, not next to each other, and so that at least 2 of them are
+  hidden from every test point. Which are fixed and moving: `FIXED_LANDMARKS` / `MOVING_LANDMARKS` in
+  `config.js`.
 - **Views:** *first person* (mouse look) and *bird's-eye* (top-down, north up, only a 7 m circle visible).
 - **Practice:** before the first trial, a small maze with two landmarks of its own (well, flag) and one test
   place, in the first-person view. The participant gets feedback on each answer; nothing is saved.
-- **Order:** shuffled per participant (seed = participant ID, so the same ID gives the same order), never the same
-  route twice in a row.
+- **Order:** shuffled per participant (seed = participant ID, so the same ID gives the same order and the same
+  landmark arrangements).
 - **Learning:** a ring fills as the participant explores (full at 90 % of the maze seen, so a few dead-end corners can be skipped). Once it is full, they have 5 more minutes (or press
   Enter to start the test).
-- **Test:** at test points 1, 3 and 5 they can only turn, not walk. They turn towards 3 landmarks they can't see
-  from there (shown as pictures) and click.
+- **Test:** at test points 1, 3 and 5 they can only turn, not walk. They turn towards up to 3 moving landmarks
+  they can't see from there (shown as pictures) and click: 6–9 answers per trial.
 - **No pausing inside a trial:** `Esc` or switching windows only releases the mouse (logged as `mouse_released` /
   `tab_hidden`); the trial goes on. The pause menu (with *Quit*) is available only on the screens between trials.
 
@@ -62,9 +67,9 @@ All values, including the practice maze, are in [`src/config.js`](src/config.js)
 
 | File in `results/` | One row per | Main columns |
 |---|---|---|
-| `<id>_<session>_pointing.csv` | answer | trial, mode, route, point, landmark, `pointed`, `correct`, `error` (−180…180, + = clockwise), `abs_error`, `rt` |
-| `<id>_<session>_path.csv` | 0.1 s | trial, mode, route, time, phase, x, y, heading, explored, event |
-| `<id>_<session>_meta.csv` | trial | frame rate, window/screen size, browser and OS family |
+| `<id>_<session>_pointing.csv` | answer | trial, mode, point, landmark, `target_x`/`target_y` (where it stood), `pointed`, `correct`, `error` (−180…180, + = clockwise), `abs_error`, `rt` |
+| `<id>_<session>_path.csv` | 0.1 s | trial, mode, time, phase, x, y, heading, explored, event |
+| `<id>_<session>_meta.csv` | trial | frame rate, window/screen size, browser and OS family, `landmarks` (where every landmark stood: `kind:x:y\|…`) |
 | `<id>_<session>_questionnaire.csv` | session | language, age, gender, profession, `sbsod_1`…`sbsod_15` as answered (1 = strongly agree … 7 = strongly disagree), `sbsod_answered`, `sbsod_score` |
 | `<id>_<session>_debrief.csv` | trial | `layout_difficulty`, `pointing_difficulty` (1 = very easy … 5 = very hard), `confidence` (1 = least … 7 = most), `strategies`, `comments` |
 | `consent/<id>_<session>_consent.pdf` (repo root) | session | the signed consent form (contains the name) |
@@ -97,16 +102,16 @@ python -m http.server 8000     # http://localhost:8000/?code=x#debug  (any study
 npm test                       # Node 20+
 ```
 
-After editing a floor plan in `layouts/` or a value in `config.js`, run `node tools/build-routes.mjs`, then
-`npm test`. The script checks the plans and prints which landmarks are asked at each test point.
+After editing `layouts/maze.txt` or a value in `config.js`, run `node tools/build-maze.mjs`, then `npm test`.
+The script checks the plan and prints the cells where moving landmarks can stand.
 
 | Path | Content |
 |---|---|
 | `index.html`, `style.css` | start screen and overlay |
-| `src/` | `intro.js` pages before the maze · `consent.js` consent PDF · `questionnaire.js` questions, code, SBSOD score · `i18n.js` texts · `world.js` scene · `player.js` movement · `study.js` flow · `plan.js` trial order · `maze.js` floor plans · `log.js` CSV + upload · `rng.js` seeded random generator |
+| `src/` | `intro.js` pages before the maze · `consent.js` consent PDF · `questionnaire.js` questions, code, SBSOD score · `i18n.js` texts · `world.js` scene · `player.js` movement · `study.js` flow · `plan.js` trial order, landmark arrangements, questions · `maze.js` floor plan · `log.js` CSV + upload · `rng.js` seeded random generator |
 | `api/upload.js` | Vercel function, no dependencies |
-| `layouts/`, `data/routes.json` | floor plans and the generated questions |
-| `tools/` | `build-routes.mjs`, `plot_results.py` |
+| `layouts/maze.txt`, `data/maze.json` | floor plan and its generated geometry (fixed landmarks only) |
+| `tools/` | `build-maze.mjs`, `plot_results.py` |
 
 ## Credits
 
