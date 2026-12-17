@@ -58,8 +58,7 @@ nothing is uploaded.
 - **Learning:** a ring fills as the participant explores (full at 90 % of the maze seen, so a few dead-end corners can be skipped). Once it is full, they have 5 more minutes (or press
   Enter to start the test).
 - **Test:** at test points 1, 3 and 5 they can only turn, not walk. They turn towards up to 3 moving landmarks
-  they can't see from there (shown as pictures) and click: 6–9 answers per trial. After every click they rate how
-  sure they are with the number keys 1–7 (also in the practice).
+  they can't see from there (shown as pictures) and click: 6–9 answers per trial.
 - **No pausing inside a trial:** `Esc` or switching windows only releases the mouse (logged as `mouse_released` /
   `tab_hidden`); the trial goes on. The pause menu (with *Quit*) is available only on the screens between trials.
 
@@ -69,7 +68,7 @@ All values, including the practice maze, are in [`src/config.js`](src/config.js)
 
 | File in `results/` | One row per | Main columns |
 |---|---|---|
-| `<id>_<session>_pointing.csv` | answer | trial, mode, point, landmark, `target_x`/`target_y` (where it stood), `pointed`, `correct`, `error` (−180…180, + = clockwise), `abs_error` (pointing error), `rt` (s from the picture to the click), `time_since_drop` (s from arriving at the test place to the click), `certainty` (1 = not sure at all … 7 = completely sure), `certainty_rt` |
+| `<id>_<session>_pointing.csv` | answer | trial, mode, point, landmark, `target_x`/`target_y` (where it stood), `pointed`, `correct`, `error` (−180…180, + = clockwise), `abs_error`, `rt` |
 | `<id>_<session>_path.csv` | 0.1 s | trial, mode, time, phase, x, y, heading, explored, event |
 | `<id>_<session>_meta.csv` | trial | frame rate, window/screen size, browser and OS family, `landmarks` (where every landmark stood: `kind:x:y\|…`) |
 | `<id>_<session>_questionnaire.csv` | session | language, age, gender, profession, `sbsod_1`…`sbsod_15` as answered (1 = strongly agree … 7 = strongly disagree), `sbsod_answered`, `sbsod_score` |

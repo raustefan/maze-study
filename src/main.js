@@ -255,8 +255,6 @@ async function start({ recorder, test = false }) {
     if (e.repeat) return;
     if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') study.confirm();
     if (e.code === 'KeyR') study.backToStart();
-    const digit = /^(Digit|Numpad)([1-7])$/.exec(e.code);
-    if (digit) study.rate(Number(digit[2])); // certainty after each answer
   });
   document.addEventListener('keyup', (e) => keys.delete(e.code));
   window.addEventListener('resize', () => {

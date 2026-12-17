@@ -47,9 +47,7 @@ export class Study {
     this.pointIndex = -1;
     this.question = null;
     this.targets = [];
-    this.answerTime = 0; // s since the landmark picture appeared
-    this.pointTime = 0;  // s since arriving at the test place
-    this.certainty = null; // waiting for the 1-7 rating: {done, time}
+    this.answerTime = 0;
     this.extraLeft = null;
     this.questionCount = 0;
     this.cooldown = 0;
@@ -119,8 +117,7 @@ export class Study {
     if (this.phase === 'learning') {
       this.event('skip_learning');
       this.startTestIntro();
-    } else if (this.certainty) this.rate(null);
-    else if (this.phase === 'test' && this.question) this.answer(true);
+    } else if (this.phase === 'test' && this.question) this.answer(true);
   }
 
   backToStart() {
@@ -253,7 +250,6 @@ export class Study {
     this.player.setPointing(true); // turning only
     this.ui.setHelp(t('pointHelp', this.bird));
     this.targets = [...targets];
-    this.pointTime = 0;
     this.event(`teleport_point_${number}`);
     this.ask();
   }
@@ -287,54 +283,29 @@ export class Study {
       absError = Math.abs(error);
     }
     this.questionCount++;
-    const row = [this.participant, int(this.trialIndex + 1), mode, int(this.questionCount), int(number), kind,
-      NAMES[kind], target[0], target[1], compass(startHeading), x, y, pointed, correct, error, absError,
-      this.answerTime, this.pointTime];
+    this.answers.write(this.participant, int(this.trialIndex + 1), mode, int(this.questionCount), int(number),
+      kind, NAMES[kind], target[0], target[1], compass(startHeading), x, y, pointed, correct, error, absError, this.answerTime, near.join('|'));
     this.event(`${skipped ? 'skip' : 'answer'}_${kind}`);
     this.question = null;
     this.ui.show(this.ui.picture, false);
-    const save = (certainty, certaintyTime) => {
-      this.answers.write(...row, certainty, certaintyTime, near.join('|'));
-      this.ui.setPrompt(t('saved'));
-      this.cooldown = SAVED_PAUSE;
-      setTimeout(() => this.ask(), SAVED_PAUSE * 1000);
-    };
-    if (skipped) save('', '');
-    else this.askCertainty(save);
+    this.ui.setPrompt(t('saved'));
+    this.cooldown = SAVED_PAUSE;
+    setTimeout(() => this.ask(), SAVED_PAUSE * 1000);
   }
 
-  /** Practice: nothing is saved; the certainty question, then feedback how close the answer was. */
+  /** Practice: nothing is saved; feedback how close the answer was. */
   answerPractice(skipped) {
     const [kind, target] = this.question;
     const error = pmod(compass(this.player.heading) - bearing(this.player.pos, target) + 180, 360) - 180;
     const off = Math.round(Math.abs(error));
     this.question = null;
     this.ui.show(this.ui.picture, false);
-    const feedback = () => {
-      let text = t('skipped');
-      if (!skipped && off <= WELL_DONE) text = t('wellDone', off);
-      else if (!skipped) text = t('furtherTo', off, t('landmarks')[kind], error > 0);
-      this.ui.setPrompt(text);
-      this.cooldown = FEEDBACK_PAUSE;
-      setTimeout(() => this.ask(), FEEDBACK_PAUSE * 1000);
-    };
-    if (skipped) feedback();
-    else this.askCertainty(feedback);
-  }
-
-  /** After every answer: how sure? 1-7 with the number keys (the mouse stays captured). done(certainty, time). */
-  askCertainty(done) {
-    this.certainty = { done, time: 0 };
-    this.ui.setPrompt(t('certaintyPrompt'));
-  }
-
-  /** A number key 1-7 (main.js); null: skipped by the experimenter (F9). */
-  rate(value) {
-    if (!this.certainty || this.app.paused) return;
-    const { done, time } = this.certainty;
-    this.certainty = null;
-    this.event(value === null ? 'skip_certainty' : `certainty_${value}`);
-    done(value === null ? '' : int(value), value === null ? '' : time);
+    let text = t('skipped');
+    if (!skipped && off <= WELL_DONE) text = t('wellDone', off);
+    else if (!skipped) text = t('furtherTo', off, t('landmarks')[kind], error > 0);
+    this.ui.setPrompt(text);
+    this.cooldown = FEEDBACK_PAUSE;
+    setTimeout(() => this.ask(), FEEDBACK_PAUSE * 1000);
   }
 
   /** After every trial: a few questions on a full screen, with the mouse free. Then the next trial. */
@@ -450,8 +421,6 @@ export class Study {
     this.frames.add(dt);
     this.time += dt;
     this.answerTime += dt;
-    this.pointTime += dt;
-    if (this.certainty) this.certainty.time += dt;
     if (this.phase === 'learning') this.updateLearning(dt);
     if (this.time >= this.nextLog) {
       this.nextLog = this.time + LOG_INTERVAL;

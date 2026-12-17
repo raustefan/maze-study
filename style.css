@@ -55,7 +55,7 @@ html, body {
 }
 
 #prompt {
-  position: absolute; left: 0; right: 0; bottom: 5vmin; text-align: center; color: var(--prompt); white-space: pre-line;
+  position: absolute; left: 0; right: 0; bottom: 5vmin; text-align: center; color: var(--prompt);
   font-size: clamp(16px, 3vmin, 28px);
 }
 

@@ -23,7 +23,7 @@ export const PARTICIPANT = /^([A-Z]{2}(0[1-9]|[12]\d|3[01])[A-Z]{2}|P\d{2,3}|pil
 export const SESSION = /^\d{8}-\d{6}$/;
 export const HEADERS = {
   pointing: 'participant,trial,mode,question,point,landmark,landmark_name,target_x,target_y,start_heading,x,y,'
-    + 'pointed,correct,error,abs_error,rt,time_since_drop,certainty,certainty_rt,visible_landmarks',
+    + 'pointed,correct,error,abs_error,rt,visible_landmarks',
   path: 'participant,trial,mode,time,phase,point,x,y,heading,explored,event',
   meta: 'participant,session,trial,mode,fps_mean,fps_low,frames,window_w,window_h,screen_w,screen_h,'
     + 'pixel_ratio,pointer,browser,os,landmarks',
