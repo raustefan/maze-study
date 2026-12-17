@@ -2,9 +2,11 @@
 // to /api/upload after every trial, with retries. If uploading fails, the files can be downloaded instead.
 import { UPLOAD_RETRIES, UPLOAD_URL } from './config.js';
 
-// target_x, target_y: where the asked landmark stood in this trial.
+// target_x, target_y: where the asked landmark stood in this trial. rt: s from the landmark picture to the click;
+// time_since_drop: s from arriving at the test place to the click. certainty: 1 = not sure at all … 7 = completely
+// sure (number keys, after the click), certainty_rt: s from the click to the rating.
 export const POINTING_COLUMNS = ['participant', 'trial', 'mode', 'question', 'point', 'landmark',
-  'landmark_name', 'target_x', 'target_y', 'start_heading', 'x', 'y', 'pointed', 'correct', 'error', 'abs_error', 'rt', 'visible_landmarks'];
+  'landmark_name', 'target_x', 'target_y', 'start_heading', 'x', 'y', 'pointed', 'correct', 'error', 'abs_error', 'rt', 'time_since_drop', 'certainty', 'certainty_rt', 'visible_landmarks'];
 export const PATH_COLUMNS = ['participant', 'trial', 'mode', 'time', 'phase', 'point', 'x', 'y', 'heading',
   'explored', 'event'];
 // landmarks: where every landmark stood in this trial, kind:x:y|kind:x:y|...

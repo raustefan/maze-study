@@ -147,11 +147,14 @@ const STRINGS = {
       + `in this maze. There you can not walk, only ${bird ? 'look at the map around you' : 'look around with the mouse'} `
       + 'to find out where you are.\n\n'
       + `Then you will see a picture of a landmark. ${bird ? 'Turn the arrow with the mouse' : 'Turn with the mouse'} `
-      + 'to face exactly towards it (in a straight line, through the walls) and click.'
+      + 'to face exactly towards it (in a straight line, through the walls) and click. Then press a number key '
+      + 'from 1 to 7 to say how sure you are (1 = not sure at all, 7 = completely sure).'
       + (practicing ? ' In the practice you are told how close you were.' : '') + '\n\nClick to start.',
     place: (i, n) => `Place ${i} of ${n}\n\nClick to go there.`,
     pointHelp: (bird) => `${bird ? 'Mouse: turn the arrow' : 'Mouse: look around'} | Click: confirm direction`,
     pointPrompt: (bird) => `${bird ? 'Turn the arrow towards this landmark' : 'Turn towards this landmark'} and click.`,
+    certaintyPrompt: 'How sure are you that you pointed in the right direction?\n'
+      + 'Press a number key: 1 = not sure at all … 7 = completely sure',
     saved: 'Saved',
     skipped: 'Skipped',
     wellDone: (off) => `Well done: only ${off}° off.`,
@@ -322,12 +325,15 @@ const STRINGS = {
       + `in diesem Labyrinth gebracht. Dort können Sie nicht gehen, sondern ${bird
         ? 'nur die Karte um sich herum ansehen' : 'sich nur mit der Maus umsehen'}, um herauszufinden, wo Sie sind.\n\n`
       + `Dann sehen Sie ein Bild eines Orientierungspunkts. ${bird ? 'Drehen Sie den Pfeil mit der Maus'
-        : 'Drehen Sie sich mit der Maus'} genau in seine Richtung (in gerader Linie, durch die Wände) und klicken Sie.`
+        : 'Drehen Sie sich mit der Maus'} genau in seine Richtung (in gerader Linie, durch die Wände) und klicken Sie. `
+      + 'Drücken Sie dann eine Zahlentaste von 1 bis 7: Wie sicher sind Sie? (1 = gar nicht sicher, 7 = ganz sicher)'
       + (practicing ? ' In der Übung erfahren Sie, wie nah Sie dran waren.' : '') + '\n\nKlicken Sie, um zu beginnen.',
     place: (i, n) => `Ort ${i} von ${n}\n\nKlicken Sie, um dorthin zu gelangen.`,
     pointHelp: (bird) => `${bird ? 'Maus: Pfeil drehen' : 'Maus: umsehen'} | Klick: Richtung bestätigen`,
     pointPrompt: (bird) => `${bird ? 'Drehen Sie den Pfeil zu diesem Orientierungspunkt'
       : 'Drehen Sie sich zu diesem Orientierungspunkt'} und klicken Sie.`,
+    certaintyPrompt: 'Wie sicher sind Sie, dass Sie in die richtige Richtung gezeigt haben?\n'
+      + 'Drücken Sie eine Zahlentaste: 1 = gar nicht sicher … 7 = ganz sicher',
     saved: 'Gespeichert',
     skipped: 'Übersprungen',
     wellDone: (off) => `Gut gemacht: nur ${off}° daneben.`,
