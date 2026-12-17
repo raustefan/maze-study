@@ -47,7 +47,8 @@ export class Study {
     this.pointIndex = -1;
     this.question = null;
     this.targets = [];
-    this.answerTime = 0;
+    this.answerTime = 0; // s since the landmark picture appeared
+    this.pointTime = 0;  // s since arriving at the test place
     this.extraLeft = null;
     this.questionCount = 0;
     this.cooldown = 0;
@@ -250,6 +251,7 @@ export class Study {
     this.player.setPointing(true); // turning only
     this.ui.setHelp(t('pointHelp', this.bird));
     this.targets = [...targets];
+    this.pointTime = 0;
     this.event(`teleport_point_${number}`);
     this.ask();
   }
@@ -284,7 +286,8 @@ export class Study {
     }
     this.questionCount++;
     this.answers.write(this.participant, int(this.trialIndex + 1), mode, int(this.questionCount), int(number),
-      kind, NAMES[kind], target[0], target[1], compass(startHeading), x, y, pointed, correct, error, absError, this.answerTime, near.join('|'));
+      kind, NAMES[kind], target[0], target[1], compass(startHeading), x, y, pointed, correct, error, absError, this.answerTime,
+      this.pointTime, near.join('|'));
     this.event(`${skipped ? 'skip' : 'answer'}_${kind}`);
     this.question = null;
     this.ui.show(this.ui.picture, false);
@@ -421,6 +424,7 @@ export class Study {
     this.frames.add(dt);
     this.time += dt;
     this.answerTime += dt;
+    this.pointTime += dt;
     if (this.phase === 'learning') this.updateLearning(dt);
     if (this.time >= this.nextLog) {
       this.nextLog = this.time + LOG_INTERVAL;

@@ -68,7 +68,7 @@ All values, including the practice maze, are in [`src/config.js`](src/config.js)
 
 | File in `results/` | One row per | Main columns |
 |---|---|---|
-| `<id>_<session>_pointing.csv` | answer | trial, mode, point, landmark, `target_x`/`target_y` (where it stood), `pointed`, `correct`, `error` (−180…180, + = clockwise), `abs_error`, `rt` |
+| `<id>_<session>_pointing.csv` | answer | trial, mode, point, landmark, `target_x`/`target_y` (where it stood), `pointed`, `correct`, `error` (−180…180, + = clockwise), `abs_error`, `rt` (s from the picture to the click), `time_since_drop` (s from arriving at the test place to the click) |
 | `<id>_<session>_path.csv` | 0.1 s | trial, mode, time, phase, x, y, heading, explored, event |
 | `<id>_<session>_meta.csv` | trial | frame rate, window/screen size, browser and OS family, `landmarks` (where every landmark stood: `kind:x:y\|…`) |
 | `<id>_<session>_questionnaire.csv` | session | language, age, gender, profession, `sbsod_1`…`sbsod_15` as answered (1 = strongly agree … 7 = strongly disagree), `sbsod_answered`, `sbsod_score` |
